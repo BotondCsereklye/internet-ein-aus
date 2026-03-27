@@ -147,11 +147,20 @@ Wichtig:
 
 ## Lokaler Start
 
+Empfohlene Debian-Pakete:
+
+```bash
+sudo apt update
+sudo apt install -y python3 python3-venv build-essential curl
+```
+
+Danach:
+
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -e ".[dev]"
-cp .env.example .env
+cp -n .env.example .env
 alembic upgrade head
 python scripts/init_db.py --with-demo-data
 uvicorn app.main:app --host 0.0.0.0 --port 8000
@@ -163,6 +172,12 @@ Standard-Login:
 
 - Admin: `admin / ChangeMe123!`
 - Demo-Lehrperson mit `--with-demo-data`: `teacher.demo / TeacherDemo123!`
+
+Healthcheck prüfen:
+
+```bash
+curl http://127.0.0.1:8000/healthz
+```
 
 ## Produktiver Betrieb auf Debian/Linux
 
@@ -199,6 +214,7 @@ Auch ohne produktive Linux-Rechte lässt sich die Zielkonfiguration prüfen:
 - Webfilter-Snapshot: `var/webfilter-state.json`
 
 Damit können Policy-Änderungen, Templates und Zeitpläne lokal verifiziert werden, bevor nftables oder Squid produktiv aktiviert werden.
+Die Verzeichnisse `data/` und `var/` sind bewusst als lokale Laufzeit-Arbeitsverzeichnisse gedacht und per `.gitignore` aus dem Repository ausgeschlossen.
 
 ## Tests
 
@@ -207,6 +223,17 @@ Tests ausführen:
 ```bash
 pytest
 ```
+
+## Docker / Compose
+
+Optional kann die Anwendung auch per Docker gestartet werden:
+
+```bash
+cp -n .env.example .env
+docker compose up --build
+```
+
+Das Image enthält die Alembic-Dateien, sodass Migrationen bei Bedarf auch innerhalb des Containers ausgeführt werden können.
 
 Abgedeckt sind unter anderem:
 
