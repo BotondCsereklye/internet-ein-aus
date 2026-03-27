@@ -1,0 +1,72 @@
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+from pydantic import Field, field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    app_name: str = "Classroom Internet Control"
+    environment: str = "development"
+    debug: bool = False
+    secret_key: str = Field(default="change-me-in-production", min_length=16)
+    database_url: str = "sqlite:///./data/classroomctl.db"
+    session_cookie_name: str = "classroomctl_session"
+    session_https_only: bool = False
+    bootstrap_admin_username: str = "admin"
+    bootstrap_admin_password: str = "ChangeMe123!"
+    bootstrap_admin_full_name: str = "Default Administrator"
+    firewall_backend: str = "dry-run"
+    firewall_apply_enabled: bool = False
+    nft_binary: str = "nft"
+    firewall_state_file: str = "./var/classroomctl.nft"
+    firewall_dry_run_output: str = "./var/firewall-state.json"
+    scheduler_enabled: bool = True
+    scheduler_interval_seconds: int = 60
+    dns_refresh_interval_minutes: int = 5
+    timezone: str = "Europe/Zurich"
+    internal_allowed_cidrs: str = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+    schedule_default_state: str = "INTERNET_ON"
+    host: str = "0.0.0.0"
+    port: int = 8000
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    @field_validator("debug", mode="before")
+    @classmethod
+    def normalize_debug_value(cls, value):
+        if isinstance(value, str):
+            normalized = value.strip().lower()
+            if normalized in {"1", "true", "yes", "on", "debug"}:
+                return True
+            if normalized in {"0", "false", "no", "off", "release", "prod", "production"}:
+                return False
+        return value
+
+    @property
+    def base_dir(self) -> Path:
+        return Path(__file__).resolve().parent.parent
+
+    @property
+    def template_dir(self) -> Path:
+        return self.base_dir / "app" / "templates"
+
+    @property
+    def static_dir(self) -> Path:
+        return self.base_dir / "app" / "static"
+
+    @property
+    def parsed_internal_allowed_cidrs(self) -> list[str]:
+        return [entry.strip() for entry in self.internal_allowed_cidrs.split(",") if entry.strip()]
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

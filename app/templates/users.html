@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <span class="eyebrow">Admin</span>
+    <h1>Benutzerverwaltung</h1>
+    <p>Admins und Lehrpersonen mit Rollen, Status und Raumzuweisungen.</p>
+  </div>
+</section>
+
+<section class="detail-grid">
+  <article class="panel">
+    <h2>Benutzer anlegen</h2>
+    <form class="form-grid" method="post" action="/admin/users">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <label>
+        <span>Benutzername</span>
+        <input type="text" name="username" required />
+      </label>
+      <label>
+        <span>Vollständiger Name</span>
+        <input type="text" name="full_name" required />
+      </label>
+      <label>
+        <span>Passwort</span>
+        <input type="password" name="password" required minlength="10" />
+      </label>
+      <label>
+        <span>Rolle</span>
+        <select name="role">
+          {% for role in roles %}
+          <option value="{{ role }}">{{ role }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" name="can_manage_schedules" checked />
+        <span>Darf Zeitpläne verwalten</span>
+      </label>
+      <label>
+        <span>Status</span>
+        <select name="is_active">
+          <option value="true">Aktiv</option>
+          <option value="false">Deaktiviert</option>
+        </select>
+      </label>
+      <fieldset class="checkbox-grid">
+        <legend>Schulzimmer-Zuweisung</legend>
+        {% for classroom in classrooms %}
+        <label class="checkbox-row">
+          <input type="checkbox" name="classroom_ids" value="{{ classroom.id }}" />
+          <span>{{ classroom.name }}</span>
+        </label>
+        {% endfor %}
+      </fieldset>
+      <button type="submit">Benutzer speichern</button>
+    </form>
+  </article>
+
+  <article class="panel span-full">
+    <h2>Bestehende Benutzer</h2>
+    <div class="stack">
+      {% for user in users %}
+      <form class="panel inset-panel form-grid" method="post" action="/admin/users">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <input type="hidden" name="user_id" value="{{ user.id }}" />
+        <label>
+          <span>Benutzername</span>
+          <input type="text" name="username" value="{{ user.username }}" required />
+        </label>
+        <label>
+          <span>Vollständiger Name</span>
+          <input type="text" name="full_name" value="{{ user.full_name }}" required />
+        </label>
+        <label>
+          <span>Neues Passwort</span>
+          <input type="password" name="password" placeholder="Leer lassen, um es beizubehalten" />
+        </label>
+        <label>
+          <span>Rolle</span>
+          <select name="role">
+            {% for role in roles %}
+            <option value="{{ role }}" {% if user.role.value == role %}selected{% endif %}>{{ role }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" name="can_manage_schedules" {% if user.can_manage_schedules %}checked{% endif %} />
+          <span>Darf Zeitpläne verwalten</span>
+        </label>
+        <label>
+          <span>Status</span>
+          <select name="is_active">
+            <option value="true" {% if user.is_active %}selected{% endif %}>Aktiv</option>
+            <option value="false" {% if not user.is_active %}selected{% endif %}>Deaktiviert</option>
+          </select>
+        </label>
+        <fieldset class="checkbox-grid">
+          <legend>Schulzimmer-Zuweisung</legend>
+          {% for classroom in classrooms %}
+          <label class="checkbox-row">
+            <input
+              type="checkbox"
+              name="classroom_ids"
+              value="{{ classroom.id }}"
+              {% if classroom in user.assigned_classrooms %}checked{% endif %}
+            />
+            <span>{{ classroom.name }}</span>
+          </label>
+          {% endfor %}
+        </fieldset>
+        <button type="submit">Änderungen speichern</button>
+      </form>
+      {% endfor %}
+    </div>
+  </article>
+</section>
+{% endblock %}

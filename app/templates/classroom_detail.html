@@ -1,0 +1,190 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <span class="eyebrow">Schulzimmer</span>
+    <h1>{{ classroom.name }}</h1>
+    <p>{{ classroom.description or "Keine Beschreibung hinterlegt." }}</p>
+  </div>
+  <span class="status-pill {{ 'status-on' if classroom.internet_state.value == 'INTERNET_ON' else 'status-off' }}">
+    {{ classroom.internet_state.value }}
+  </span>
+</section>
+
+<section class="detail-grid">
+  <article class="panel">
+    <h2>Status</h2>
+    <p>Subnetz: <strong>{{ classroom.subnet_cidr }}</strong>{% if classroom.vlan_id %} · VLAN {{ classroom.vlan_id }}{% endif %}</p>
+    <p>Quelle: <strong>{{ classroom.state_source }}</strong></p>
+    <p>Zuletzt geändert: <strong>{{ classroom.state_updated_at }}</strong></p>
+    <p>Manueller Override: <strong>{% if classroom.manual_override_until %}bis {{ classroom.manual_override_until.strftime('%d.%m.%Y %H:%M') }}{% else %}kein aktiver Override{% endif %}</strong></p>
+    <form class="inline-actions" method="post" action="/classrooms/{{ classroom.id }}/toggle">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <button type="submit" name="state" value="INTERNET_ON">Internet ein</button>
+      <button class="danger" type="submit" name="state" value="INTERNET_OFF">Internet aus</button>
+    </form>
+  </article>
+
+  <article class="panel">
+    <h2>Direkte Whitelist</h2>
+    <form class="form-grid compact-form" method="post" action="/classrooms/{{ classroom.id }}/whitelist">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <label>
+        <span>URL oder Hostname</span>
+        <input type="text" name="value" placeholder="https://www.example.org/lesson" required />
+      </label>
+      <label>
+        <span>Kommentar</span>
+        <input type="text" name="comment" placeholder="Optional" />
+      </label>
+      <button type="submit">Eintrag hinzufügen</button>
+    </form>
+    <ul class="entity-list">
+      {% for entry in classroom.whitelist_entries %}
+      <li>
+        <div>
+          <strong>{{ entry.normalized_host }}</strong>
+          <span>{{ entry.comment }}</span>
+        </div>
+        <form method="post" action="/classrooms/{{ classroom.id }}/whitelist/{{ entry.id }}/delete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <button class="secondary" type="submit">Entfernen</button>
+        </form>
+      </li>
+      {% else %}
+      <li><div><strong>Keine direkten Einträge</strong><span>Nur Template-Regeln aktiv.</span></div></li>
+      {% endfor %}
+    </ul>
+    <div class="hint-box">
+      <strong>Effektive Hosts</strong>
+      <p>{{ effective_hosts | join(", ") if effective_hosts else "Keine aktiven Host-Freigaben." }}</p>
+    </div>
+  </article>
+
+  <article class="panel">
+    <h2>Templates</h2>
+    <form class="compact-form inline-form" method="post" action="/classrooms/{{ classroom.id }}/templates/attach">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <select name="template_id" required>
+        <option value="">Template wählen</option>
+        {% for template in all_templates %}
+        <option value="{{ template.id }}">{{ template.name }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit">Anwenden</button>
+    </form>
+    <ul class="entity-list">
+      {% for template in classroom.templates %}
+      <li>
+        <div>
+          <strong>{{ template.name }}</strong>
+          <span>{{ template.description }}</span>
+        </div>
+        <form method="post" action="/classrooms/{{ classroom.id }}/templates/{{ template.id }}/detach">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <button class="secondary" type="submit">Entfernen</button>
+        </form>
+      </li>
+      {% else %}
+      <li><div><strong>Keine Templates aktiv</strong><span>Direkte Einträge sind trotzdem möglich.</span></div></li>
+      {% endfor %}
+    </ul>
+  </article>
+
+  <article class="panel">
+    <h2>Zeitpläne</h2>
+    {% if current_user.role.value == "ADMIN" or current_user.can_manage_schedules %}
+    <form class="form-grid compact-form" method="post" action="/classrooms/{{ classroom.id }}/schedules">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <label>
+        <span>Wochentag</span>
+        <select name="weekday">
+          {% for label in weekday_labels %}
+          <option value="{{ loop.index0 }}">{{ label }}</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>
+        <span>Von</span>
+        <input type="time" name="start_time" required />
+      </label>
+      <label>
+        <span>Bis</span>
+        <input type="time" name="end_time" required />
+      </label>
+      <label>
+        <span>Zustand</span>
+        <select name="action">
+          <option value="INTERNET_OFF">Internet aus</option>
+          <option value="INTERNET_ON">Internet ein</option>
+        </select>
+      </label>
+      <label>
+        <span>Beschreibung</span>
+        <input type="text" name="description" placeholder="z. B. Prüfung" />
+      </label>
+      <button type="submit">Regel speichern</button>
+    </form>
+    {% endif %}
+    <ul class="entity-list">
+      {% for rule in classroom.schedule_rules %}
+      <li>
+        <div>
+          <strong>{{ weekday_labels[rule.weekday] }} {{ rule.start_time.strftime('%H:%M') }}-{{ rule.end_time.strftime('%H:%M') }}</strong>
+          <span>{{ rule.action.value }}{% if rule.description %} · {{ rule.description }}{% endif %}</span>
+        </div>
+        {% if current_user.role.value == "ADMIN" or current_user.can_manage_schedules %}
+        <form method="post" action="/classrooms/{{ classroom.id }}/schedules/{{ rule.id }}/delete">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <button class="secondary" type="submit">Löschen</button>
+        </form>
+        {% endif %}
+      </li>
+      {% else %}
+      <li><div><strong>Keine Zeitplanregeln</strong><span>Außerhalb expliziter Regeln greift der globale Standardzustand.</span></div></li>
+      {% endfor %}
+    </ul>
+  </article>
+
+  {% if current_user.role.value == "ADMIN" %}
+  <article class="panel span-full">
+    <h2>Admin-Verwaltung</h2>
+    <form class="form-grid" method="post" action="/admin/classrooms">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <input type="hidden" name="classroom_id" value="{{ classroom.id }}" />
+      <label>
+        <span>Name</span>
+        <input type="text" name="name" value="{{ classroom.name }}" required />
+      </label>
+      <label>
+        <span>Beschreibung</span>
+        <input type="text" name="description" value="{{ classroom.description }}" />
+      </label>
+      <label>
+        <span>Subnetz/CIDR</span>
+        <input type="text" name="subnet_cidr" value="{{ classroom.subnet_cidr }}" required />
+      </label>
+      <label>
+        <span>VLAN-ID</span>
+        <input type="number" name="vlan_id" value="{{ classroom.vlan_id or '' }}" min="1" max="4094" />
+      </label>
+      <fieldset class="checkbox-grid">
+        <legend>Zugewiesene Lehrpersonen</legend>
+        {% for teacher in all_teachers %}
+        <label class="checkbox-row">
+          <input
+            type="checkbox"
+            name="teacher_ids"
+            value="{{ teacher.id }}"
+            {% if teacher in classroom.teachers %}checked{% endif %}
+          />
+          <span>{{ teacher.full_name }}</span>
+        </label>
+        {% endfor %}
+      </fieldset>
+      <button type="submit">Schulzimmer aktualisieren</button>
+    </form>
+  </article>
+  {% endif %}
+</section>
+{% endblock %}

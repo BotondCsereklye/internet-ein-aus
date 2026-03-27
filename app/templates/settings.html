@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <span class="eyebrow">Admin</span>
+    <h1>Globale Einstellungen</h1>
+    <p>Netzwerkinterne Ziele, Standardzustand ausserhalb von Zeitplänen und DNS-Refresh.</p>
+  </div>
+</section>
+
+<section class="panel">
+  <form class="form-grid" method="post" action="/admin/settings">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+    <label>
+      <span>Intern erlaubte CIDRs</span>
+      <textarea name="internal_allowed_cidrs" rows="4">{{ internal_allowed_cidrs }}</textarea>
+    </label>
+    <label>
+      <span>Standardzustand ausserhalb von Zeitplänen</span>
+      <select name="schedule_default_state">
+        <option value="INTERNET_ON" {% if schedule_default_state == "INTERNET_ON" %}selected{% endif %}>Internet ein</option>
+        <option value="INTERNET_OFF" {% if schedule_default_state == "INTERNET_OFF" %}selected{% endif %}>Internet aus</option>
+      </select>
+    </label>
+    <label>
+      <span>DNS-/Policy-Refresh (Minuten)</span>
+      <input type="number" name="dns_refresh_interval_minutes" value="{{ dns_refresh_interval_minutes }}" min="1" max="1440" />
+    </label>
+    <button type="submit">Einstellungen speichern</button>
+  </form>
+</section>
+{% endblock %}

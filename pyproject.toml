@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=69", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "classroom-internet-control"
+version = "0.1.0"
+description = "MVP for centrally controlling internet access per classroom subnet."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "apscheduler>=3.10.4,<4.0.0",
+  "argon2-cffi>=23.1.0,<24.0.0",
+  "fastapi>=0.115.0,<1.0.0",
+  "itsdangerous>=2.2.0,<3.0.0",
+  "jinja2>=3.1.4,<4.0.0",
+  "pydantic-settings>=2.5.2,<3.0.0",
+  "python-multipart>=0.0.9,<1.0.0",
+  "sqlalchemy>=2.0.36,<3.0.0",
+  "tzdata>=2024.2",
+  "uvicorn[standard]>=0.32.0,<1.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "httpx>=0.28.0,<1.0.0",
+  "pytest>=8.3.0,<9.0.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.setuptools.packages.find]
+include = ["app*"]

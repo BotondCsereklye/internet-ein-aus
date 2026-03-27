@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="panel">
+  <span class="eyebrow">Fehler {{ status_code }}</span>
+  <h1>Die Anfrage konnte nicht verarbeitet werden</h1>
+  <p>{{ detail }}</p>
+  <a class="link-button" href="/">Zurück zum Dashboard</a>
+</section>
+{% endblock %}

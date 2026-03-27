@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Login · Classroom Internet Control</title>
+    <link rel="stylesheet" href="{{ request.url_for('static', path='styles.css') }}" />
+  </head>
+  <body class="login-page">
+    <main class="login-card">
+      <div class="hero">
+        <span class="eyebrow">MVP</span>
+        <h1>Classroom Internet Control</h1>
+        <p>Zentrale Steuerung des Internetzugangs pro Schulzimmer/Subnetz mit Audit, Templates und Zeitplänen.</p>
+      </div>
+      {% if flashes %}
+      <section class="flash-stack">
+        {% for flash in flashes %}
+        <div class="flash flash-{{ flash.level }}">{{ flash.message }}</div>
+        {% endfor %}
+      </section>
+      {% endif %}
+      <form class="panel form-grid" method="post" action="/login">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <label>
+          <span>Benutzername</span>
+          <input type="text" name="username" autocomplete="username" required />
+        </label>
+        <label>
+          <span>Passwort</span>
+          <input type="password" name="password" autocomplete="current-password" required />
+        </label>
+        <button type="submit">Anmelden</button>
+      </form>
+    </main>
+  </body>
+</html>

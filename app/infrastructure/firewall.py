@@ -1,0 +1,109 @@
+from __future__ import annotations
+
+import json
+import logging
+import subprocess
+from abc import ABC, abstractmethod
+from datetime import datetime, timezone
+from pathlib import Path
+
+from app.config import Settings
+from app.services.policy import ClassroomPolicy, policy_snapshot
+
+
+logger = logging.getLogger(__name__)
+
+
+class FirewallBackend(ABC):
+    mode: str
+
+    @abstractmethod
+    def sync(self, policies: list[ClassroomPolicy], internal_cidrs: list[str]) -> None:
+        raise NotImplementedError
+
+
+class DryRunFirewallBackend(FirewallBackend):
+    mode = "dry-run"
+
+    def __init__(self, app_settings: Settings) -> None:
+        self.output_path = Path(app_settings.firewall_dry_run_output)
+
+    def sync(self, policies: list[ClassroomPolicy], internal_cidrs: list[str]) -> None:
+        payload = {
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+            "mode": self.mode,
+            **policy_snapshot(policies, internal_cidrs),
+        }
+        self.output_path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        logger.info("Dry-run firewall state written to %s", self.output_path)
+
+
+class NftablesFirewallBackend(FirewallBackend):
+    mode = "nftables"
+
+    def __init__(self, app_settings: Settings) -> None:
+        self.nft_binary = app_settings.nft_binary
+        self.state_file = Path(app_settings.firewall_state_file)
+        self.apply_enabled = app_settings.firewall_apply_enabled
+
+    def sync(self, policies: list[ClassroomPolicy], internal_cidrs: list[str]) -> None:
+        content = render_nftables_ruleset(policies, internal_cidrs)
+        self.state_file.write_text(content, encoding="utf-8")
+        logger.info("Managed nftables ruleset written to %s", self.state_file)
+        if not self.apply_enabled:
+            logger.info("firewall_apply_enabled=false, skipping nft command execution")
+            return
+        result = subprocess.run(
+            [self.nft_binary, "-f", str(self.state_file)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            logger.error("nft apply failed: %s", result.stderr.strip())
+            raise RuntimeError(f"nft apply failed: {result.stderr.strip()}")
+        logger.info("Managed nftables ruleset successfully applied")
+
+
+def render_nftables_ruleset(policies: list[ClassroomPolicy], internal_cidrs: list[str]) -> str:
+    lines = [
+        "# Managed by Classroom Internet Control",
+        "flush table inet classroomctl",
+        "table inet classroomctl {",
+    ]
+    for policy in policies:
+        if policy.resolved_ipv4:
+            lines.extend(
+                [
+                    f"  set classroom_{policy.classroom_id}_allow_v4 {{",
+                    "    type ipv4_addr",
+                    "    elements = { " + ", ".join(policy.resolved_ipv4) + " }",
+                    "  }",
+                ]
+            )
+    lines.extend(
+        [
+            "  chain classroom_forward {",
+            "    type filter hook forward priority filter; policy accept;",
+        ]
+    )
+    for policy in policies:
+        lines.append(f"    # {policy.classroom_name} ({policy.subnet_cidr})")
+        if internal_cidrs:
+            lines.append(
+                f"    ip saddr {policy.subnet_cidr} ip daddr {{ " + ", ".join(internal_cidrs) + " } accept"
+            )
+        if policy.internet_state == "INTERNET_ON":
+            lines.append(f"    ip saddr {policy.subnet_cidr} accept")
+        else:
+            if policy.resolved_ipv4:
+                lines.append(f"    ip saddr {policy.subnet_cidr} ip daddr @classroom_{policy.classroom_id}_allow_v4 accept")
+            lines.append(f"    ip saddr {policy.subnet_cidr} drop")
+    lines.extend(["  }", "}"])
+    return "\n".join(lines) + "\n"
+
+
+def build_firewall_backend(app_settings: Settings) -> FirewallBackend:
+    if app_settings.firewall_backend == "nftables":
+        return NftablesFirewallBackend(app_settings)
+    return DryRunFirewallBackend(app_settings)

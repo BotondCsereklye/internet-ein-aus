@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <span class="eyebrow">Übersicht</span>
+    <h1>Schulzimmer</h1>
+    <p>Aktueller Status, manuelle Overrides und schneller Zugriff auf Detailansichten.</p>
+  </div>
+</section>
+
+<section class="card-grid">
+  {% for classroom in classrooms %}
+  <article class="panel classroom-card">
+    <div class="panel-title-row">
+      <div>
+        <h2>{{ classroom.name }}</h2>
+        <p>{{ classroom.subnet_cidr }}{% if classroom.vlan_id %} · VLAN {{ classroom.vlan_id }}{% endif %}</p>
+      </div>
+      <span class="status-pill {{ 'status-on' if classroom.internet_state.value == 'INTERNET_ON' else 'status-off' }}">
+        {{ classroom.internet_state.value }}
+      </span>
+    </div>
+    <p>{{ classroom.description or "Keine Beschreibung hinterlegt." }}</p>
+    <div class="meta-line">
+      <span>Quelle: {{ classroom.state_source }}</span>
+      {% if classroom.manual_override_until %}
+      <span>Override bis {{ classroom.manual_override_until.strftime('%d.%m.%Y %H:%M') }}</span>
+      {% endif %}
+    </div>
+    <form class="inline-actions" method="post" action="/classrooms/{{ classroom.id }}/toggle">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <button type="submit" name="state" value="INTERNET_ON">Internet ein</button>
+      <button class="danger" type="submit" name="state" value="INTERNET_OFF">Internet aus</button>
+      <a class="link-button" href="/classrooms/{{ classroom.id }}">Details</a>
+    </form>
+  </article>
+  {% else %}
+  <article class="panel">
+    <h2>Keine Schulzimmer zugewiesen</h2>
+    <p>Bitte einen Admin, dir Schulzimmer zuzuweisen.</p>
+  </article>
+  {% endfor %}
+</section>
+{% endblock %}
