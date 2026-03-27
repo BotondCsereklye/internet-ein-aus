@@ -23,6 +23,16 @@ class Settings(BaseSettings):
     nft_binary: str = "nft"
     firewall_state_file: str = "./var/classroomctl.nft"
     firewall_dry_run_output: str = "./var/firewall-state.json"
+    webfilter_backend: str = "dry-run"
+    webfilter_dry_run_output: str = "./var/webfilter-state.json"
+    squid_config_file: str = "./var/classroomctl-squid.conf"
+    squid_http_port: int = 3129
+    squid_https_port: int = 3130
+    squid_visible_hostname: str = "classroomctl-proxy.local"
+    squid_tls_cert_path: str = "/etc/squid/classroomctl-proxy.pem"
+    squid_tls_key_path: str = "/etc/squid/classroomctl-proxy.key"
+    squid_tls_db_path: str = "/var/lib/ssl_db"
+    squid_dynamic_cert_mem_cache_mb: int = 16
     scheduler_enabled: bool = True
     scheduler_interval_seconds: int = 60
     dns_refresh_interval_minutes: int = 5

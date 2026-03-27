@@ -12,36 +12,39 @@
         <a class="brand" href="/">Classroom Control</a>
         {% if current_user %}
         <nav class="nav">
-          <a href="/">Dashboard</a>
-          <a href="/audit">Audit</a>
+          <a class="{% if request.url.path == '/' or request.url.path.startswith('/classrooms/') %}is-active{% endif %}" href="/">Dashboard</a>
+          <a class="{% if request.url.path.startswith('/account') %}is-active{% endif %}" href="/account">Mein Konto</a>
+          <a class="{% if request.url.path.startswith('/audit') %}is-active{% endif %}" href="/audit">Audit</a>
           {% if current_user.role.value == "ADMIN" %}
-          <a href="/admin/classrooms">Schulzimmer</a>
-          <a href="/admin/users">Benutzer</a>
-          <a href="/admin/templates">Templates</a>
-          <a href="/admin/settings">Einstellungen</a>
+          <a class="{% if request.url.path.startswith('/admin/classrooms') %}is-active{% endif %}" href="/admin/classrooms">Schulzimmer</a>
+          <a class="{% if request.url.path.startswith('/admin/users') %}is-active{% endif %}" href="/admin/users">Benutzer</a>
+          <a class="{% if request.url.path.startswith('/admin/templates') %}is-active{% endif %}" href="/admin/templates">Templates</a>
+          <a class="{% if request.url.path.startswith('/admin/settings') %}is-active{% endif %}" href="/admin/settings">Einstellungen</a>
           {% endif %}
         </nav>
         <div class="sidebar-footer">
           <div class="user-badge">
             <strong>{{ current_user.full_name }}</strong>
-            <span>{{ current_user.role.value }}</span>
+            <span>{{ current_user.role | role_label }}</span>
           </div>
           <form method="post" action="/logout">
             <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-            <button class="secondary" type="submit">Logout</button>
+            <button class="secondary" type="submit">Abmelden</button>
           </form>
         </div>
         {% endif %}
       </aside>
       <main class="content">
-        {% if flashes %}
-        <section class="flash-stack">
-          {% for flash in flashes %}
-          <div class="flash flash-{{ flash.level }}">{{ flash.message }}</div>
-          {% endfor %}
-        </section>
-        {% endif %}
-        {% block content %}{% endblock %}
+        <div class="content-shell">
+          {% if flashes %}
+          <section class="flash-stack">
+            {% for flash in flashes %}
+            <div class="flash flash-{{ flash.level }}">{{ flash.message }}</div>
+            {% endfor %}
+          </section>
+          {% endif %}
+          {% block content %}{% endblock %}
+        </div>
       </main>
     </div>
   </body>

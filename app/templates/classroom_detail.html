@@ -7,17 +7,43 @@
     <p>{{ classroom.description or "Keine Beschreibung hinterlegt." }}</p>
   </div>
   <span class="status-pill {{ 'status-on' if classroom.internet_state.value == 'INTERNET_ON' else 'status-off' }}">
-    {{ classroom.internet_state.value }}
+    {{ classroom.internet_state | internet_state_label }}
   </span>
+</section>
+
+<section class="summary-grid">
+  <article class="summary-card">
+    <span class="summary-label">Netz</span>
+    <strong class="summary-value summary-value-compact">{{ classroom.subnet_cidr }}</strong>
+    <p>{% if classroom.vlan_id %}VLAN {{ classroom.vlan_id }}{% else %}Keine VLAN-ID hinterlegt{% endif %}</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Direkte Freigaben</span>
+    <strong class="summary-value">{{ classroom.whitelist_entries | length }}</strong>
+    <p>Individuelle Host- oder URL-Regeln nur für dieses Schulzimmer.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Wirksame Regeln</span>
+    <strong class="summary-value">{{ effective_rules | length }}</strong>
+    <p>Direkte Freigaben plus alle aktiven Template-Regeln.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Zeitpläne</span>
+    <strong class="summary-value">{{ classroom.schedule_rules | length }}</strong>
+    <p>Automatische Regeln für Sperrzeiten und Freigaben.</p>
+  </article>
 </section>
 
 <section class="detail-grid">
   <article class="panel">
-    <h2>Status</h2>
+    <div class="section-intro">
+      <h2>Status</h2>
+      <p>Hier steuerst du den Raum direkt und siehst, aus welcher Quelle der aktuelle Zustand stammt.</p>
+    </div>
     <p>Subnetz: <strong>{{ classroom.subnet_cidr }}</strong>{% if classroom.vlan_id %} · VLAN {{ classroom.vlan_id }}{% endif %}</p>
-    <p>Quelle: <strong>{{ classroom.state_source }}</strong></p>
-    <p>Zuletzt geändert: <strong>{{ classroom.state_updated_at }}</strong></p>
-    <p>Manueller Override: <strong>{% if classroom.manual_override_until %}bis {{ classroom.manual_override_until.strftime('%d.%m.%Y %H:%M') }}{% else %}kein aktiver Override{% endif %}</strong></p>
+    <p>Quelle: <strong>{{ classroom.state_source | state_source_label }}</strong></p>
+    <p>Zuletzt geändert: <strong>{{ classroom.state_updated_at | datetime_label }}</strong></p>
+    <p>Manuelle Schaltung: <strong>{% if classroom.manual_override_until %}bis {{ classroom.manual_override_until.strftime('%d.%m.%Y %H:%M') }}{% else %}keine aktive manuelle Schaltung{% endif %}</strong></p>
     <form class="inline-actions" method="post" action="/classrooms/{{ classroom.id }}/toggle">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
       <button type="submit" name="state" value="INTERNET_ON">Internet ein</button>
@@ -26,11 +52,14 @@
   </article>
 
   <article class="panel">
-    <h2>Direkte Whitelist</h2>
+    <div class="section-intro">
+      <h2>Direkte Freigaberegeln</h2>
+      <p>Diese Freigaben gelten nur für dieses Schulzimmer und ergänzen die zugewiesenen Templates.</p>
+    </div>
     <form class="form-grid compact-form" method="post" action="/classrooms/{{ classroom.id }}/whitelist">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
       <label>
-        <span>URL oder Hostname</span>
+        <span>Hostname oder vollständige URL</span>
         <input type="text" name="value" placeholder="https://www.example.org/lesson" required />
       </label>
       <label>
@@ -39,12 +68,13 @@
       </label>
       <button type="submit">Eintrag hinzufügen</button>
     </form>
+    <p class="helper-text">Hostnamen geben die ganze Website frei. Vollständige URLs werden als URL-/Pfad-Präfix über den Web-Proxy durchgesetzt.</p>
     <ul class="entity-list">
       {% for entry in classroom.whitelist_entries %}
       <li>
         <div>
-          <strong>{{ entry.normalized_host }}</strong>
-          <span>{{ entry.comment }}</span>
+          <strong>{{ entry.normalized_target }}</strong>
+          <span>{{ entry.rule_type | whitelist_rule_type_label }}{% if entry.comment %} · {{ entry.comment }}{% endif %}</span>
         </div>
         <form method="post" action="/classrooms/{{ classroom.id }}/whitelist/{{ entry.id }}/delete">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
@@ -56,13 +86,20 @@
       {% endfor %}
     </ul>
     <div class="hint-box">
-      <strong>Effektive Hosts</strong>
-      <p>{{ effective_hosts | join(", ") if effective_hosts else "Keine aktiven Host-Freigaben." }}</p>
+      <strong>Wirksame Freigaberegeln</strong>
+      <p>{% if effective_rules %}{% for rule in effective_rules %}{{ rule.normalized_target }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}Keine aktiven Freigaberegeln.{% endif %}</p>
+    </div>
+    <div class="hint-box">
+      <strong>Zielhosts für DNS/Proxy</strong>
+      <p>{{ effective_hosts | join(", ") if effective_hosts else "Keine aktiven Zielhosts." }}</p>
     </div>
   </article>
 
   <article class="panel">
-    <h2>Templates</h2>
+    <div class="section-intro">
+      <h2>Templates</h2>
+      <p>Templates bündeln wiederverwendbare Freigaben, die du mehreren Räumen identisch zuweisen kannst.</p>
+    </div>
     <form class="compact-form inline-form" method="post" action="/classrooms/{{ classroom.id }}/templates/attach">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
       <select name="template_id" required>
@@ -92,7 +129,10 @@
   </article>
 
   <article class="panel">
-    <h2>Zeitpläne</h2>
+    <div class="section-intro">
+      <h2>Zeitpläne</h2>
+      <p>Hier definierst du automatische Regeln, damit der Internetzugang passend zum Unterricht oder zu Prüfungen wechselt.</p>
+    </div>
     {% if current_user.role.value == "ADMIN" or current_user.can_manage_schedules %}
     <form class="form-grid compact-form" method="post" action="/classrooms/{{ classroom.id }}/schedules">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
@@ -131,7 +171,7 @@
       <li>
         <div>
           <strong>{{ weekday_labels[rule.weekday] }} {{ rule.start_time.strftime('%H:%M') }}-{{ rule.end_time.strftime('%H:%M') }}</strong>
-          <span>{{ rule.action.value }}{% if rule.description %} · {{ rule.description }}{% endif %}</span>
+          <span>{{ rule.action | internet_state_label }}{% if rule.description %} · {{ rule.description }}{% endif %}</span>
         </div>
         {% if current_user.role.value == "ADMIN" or current_user.can_manage_schedules %}
         <form method="post" action="/classrooms/{{ classroom.id }}/schedules/{{ rule.id }}/delete">
@@ -148,7 +188,10 @@
 
   {% if current_user.role.value == "ADMIN" %}
   <article class="panel span-full">
-    <h2>Admin-Verwaltung</h2>
+    <div class="section-intro">
+      <h2>Admin-Verwaltung</h2>
+      <p>Diese Angaben beeinflussen die Stammdaten und Lehrpersonen-Zuweisungen des Schulzimmers.</p>
+    </div>
     <form class="form-grid" method="post" action="/admin/classrooms">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
       <input type="hidden" name="classroom_id" value="{{ classroom.id }}" />

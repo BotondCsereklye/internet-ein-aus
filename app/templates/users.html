@@ -4,48 +4,97 @@
   <div>
     <span class="eyebrow">Admin</span>
     <h1>Benutzerverwaltung</h1>
-    <p>Admins und Lehrpersonen mit Rollen, Status und Raumzuweisungen.</p>
+    <p>Lege neue Logins an, gib Rollen und Rechte frei und entscheide, welche Schulzimmer eine Lehrperson sehen und steuern darf.</p>
   </div>
 </section>
 
+<section class="summary-grid">
+  <article class="summary-card">
+    <span class="summary-label">Aktive Konten</span>
+    <strong class="summary-value">{{ users | selectattr('is_active') | list | length }}</strong>
+    <p>Diese Benutzer können sich aktuell anmelden.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Lehrpersonen</span>
+    <strong class="summary-value">{{ users | selectattr('role.value', 'equalto', 'TEACHER') | list | length }}</strong>
+    <p>Sehen nur ihre zugewiesenen Schulzimmer.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Administratoren</span>
+    <strong class="summary-value">{{ users | selectattr('role.value', 'equalto', 'ADMIN') | list | length }}</strong>
+    <p>Verwalten die gesamte Plattform.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Deaktiviert</span>
+    <strong class="summary-value">{{ users | rejectattr('is_active') | list | length }}</strong>
+    <p>Bleiben erhalten, können sich aber nicht einloggen.</p>
+  </article>
+</section>
+
 <section class="detail-grid">
-  <article class="panel">
-    <h2>Benutzer anlegen</h2>
+  <article class="panel span-full">
+    <div class="panel-split">
+      <div class="section-intro">
+        <h2>Neuen Benutzer anlegen</h2>
+        <p>Am einfachsten zuerst Name, Login und Rolle definieren und danach bei Lehrpersonen die passenden Schulzimmer auswählen.</p>
+      </div>
+      <div class="tip-card">
+        <strong>Wo sehe ich Änderungen?</strong>
+        <p>Neue Rechte wirken sich direkt im Dashboard, bei den Schulzimmern und im Audit-Log aus.</p>
+      </div>
+    </div>
+
     <form class="form-grid" method="post" action="/admin/users">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-      <label>
-        <span>Benutzername</span>
-        <input type="text" name="username" required />
-      </label>
-      <label>
-        <span>Vollständiger Name</span>
-        <input type="text" name="full_name" required />
-      </label>
-      <label>
-        <span>Passwort</span>
-        <input type="password" name="password" required minlength="10" />
-      </label>
-      <label>
-        <span>Rolle</span>
-        <select name="role">
-          {% for role in roles %}
-          <option value="{{ role }}">{{ role }}</option>
-          {% endfor %}
-        </select>
-      </label>
-      <label class="checkbox-row">
-        <input type="checkbox" name="can_manage_schedules" checked />
-        <span>Darf Zeitpläne verwalten</span>
-      </label>
-      <label>
-        <span>Status</span>
-        <select name="is_active">
-          <option value="true">Aktiv</option>
-          <option value="false">Deaktiviert</option>
-        </select>
-      </label>
-      <fieldset class="checkbox-grid">
+      <div class="form-columns form-columns-wide">
+        <label>
+          <span>Benutzername</span>
+          <input type="text" name="username" autocomplete="username" placeholder="z. B. m.mueller" required />
+          <small class="field-help">Wird für die Anmeldung verwendet und sollte dauerhaft gleich bleiben.</small>
+        </label>
+        <label>
+          <span>Vollständiger Name</span>
+          <input type="text" name="full_name" autocomplete="name" placeholder="Vorname Nachname" required />
+          <small class="field-help">Wird in der Oberfläche und im Audit-Log angezeigt.</small>
+        </label>
+        <label>
+          <span>Passwort</span>
+          <input type="password" name="password" autocomplete="new-password" required minlength="10" />
+          <small class="field-help">Mindestens 10 Zeichen, sinnvollerweise mit Gross-/Kleinbuchstaben und Zahl.</small>
+        </label>
+      </div>
+
+      <div class="form-columns form-columns-wide">
+        <label>
+          <span>Rolle</span>
+          <select name="role">
+            {% for role in roles %}
+            <option value="{{ role }}">{{ role | role_label }}</option>
+            {% endfor %}
+          </select>
+          <small class="field-help">Admins sehen alle Bereiche. Lehrpersonen arbeiten nur mit ihren Räumen.</small>
+        </label>
+        <label>
+          <span>Status</span>
+          <select name="is_active">
+            <option value="true">Aktiv</option>
+            <option value="false">Deaktiviert</option>
+          </select>
+          <small class="field-help">Deaktivierte Konten können sich nicht anmelden.</small>
+        </label>
+      </div>
+
+      <div class="inline-option">
+        <label class="checkbox-row">
+          <input type="checkbox" name="can_manage_schedules" checked />
+          <span>Darf Zeitpläne verwalten</span>
+        </label>
+        <small class="field-help">Wenn aktiv, darf die Person in ihren Räumen automatische Sperrzeiten pflegen.</small>
+      </div>
+
+      <fieldset class="checkbox-grid checkbox-grid-two">
         <legend>Schulzimmer-Zuweisung</legend>
+        <p class="fieldset-help">Nur für Lehrpersonen relevant. Admins haben automatisch Zugriff auf alle Schulzimmer.</p>
         {% for classroom in classrooms %}
         <label class="checkbox-row">
           <input type="checkbox" name="classroom_ids" value="{{ classroom.id }}" />
@@ -53,64 +102,134 @@
         </label>
         {% endfor %}
       </fieldset>
+
       <button type="submit">Benutzer speichern</button>
     </form>
   </article>
 
   <article class="panel span-full">
-    <h2>Bestehende Benutzer</h2>
+    <div class="section-intro">
+      <h2>Bestehende Benutzer</h2>
+      <p>Jede Person erscheint als kompakte Karte. Öffne nur den Benutzer, den du gerade bearbeiten willst.</p>
+    </div>
     <div class="stack">
       {% for user in users %}
-      <form class="panel inset-panel form-grid" method="post" action="/admin/users">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-        <input type="hidden" name="user_id" value="{{ user.id }}" />
-        <label>
-          <span>Benutzername</span>
-          <input type="text" name="username" value="{{ user.username }}" required />
-        </label>
-        <label>
-          <span>Vollständiger Name</span>
-          <input type="text" name="full_name" value="{{ user.full_name }}" required />
-        </label>
-        <label>
-          <span>Neues Passwort</span>
-          <input type="password" name="password" placeholder="Leer lassen, um es beizubehalten" />
-        </label>
-        <label>
-          <span>Rolle</span>
-          <select name="role">
-            {% for role in roles %}
-            <option value="{{ role }}" {% if user.role.value == role %}selected{% endif %}>{{ role }}</option>
-            {% endfor %}
-          </select>
-        </label>
-        <label class="checkbox-row">
-          <input type="checkbox" name="can_manage_schedules" {% if user.can_manage_schedules %}checked{% endif %} />
-          <span>Darf Zeitpläne verwalten</span>
-        </label>
-        <label>
-          <span>Status</span>
-          <select name="is_active">
-            <option value="true" {% if user.is_active %}selected{% endif %}>Aktiv</option>
-            <option value="false" {% if not user.is_active %}selected{% endif %}>Deaktiviert</option>
-          </select>
-        </label>
-        <fieldset class="checkbox-grid">
-          <legend>Schulzimmer-Zuweisung</legend>
-          {% for classroom in classrooms %}
-          <label class="checkbox-row">
-            <input
-              type="checkbox"
-              name="classroom_ids"
-              value="{{ classroom.id }}"
-              {% if classroom in user.assigned_classrooms %}checked{% endif %}
-            />
-            <span>{{ classroom.name }}</span>
-          </label>
-          {% endfor %}
-        </fieldset>
-        <button type="submit">Änderungen speichern</button>
-      </form>
+      <details class="user-accordion panel inset-panel" {% if loop.first %}open{% endif %}>
+        <summary class="user-accordion-summary">
+          <div class="user-summary-main">
+            <strong>{{ user.full_name }}</strong>
+            <span>Anmeldung: {{ user.username }}</span>
+          </div>
+          <div class="tag-row">
+            <span class="tag tag-neutral">{{ user.role | role_label }}</span>
+            <span class="tag {{ 'tag-success' if user.is_active else 'tag-muted' }}">{{ 'Aktiv' if user.is_active else 'Deaktiviert' }}</span>
+            {% if user.role.value == "ADMIN" %}
+            <span class="tag tag-info">Alle Schulzimmer</span>
+            {% else %}
+            <span class="tag tag-neutral">{{ user.assigned_classrooms | length }} Schulzimmer</span>
+            {% endif %}
+          </div>
+        </summary>
+
+        <form class="form-grid user-editor-body" method="post" action="/admin/users">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="user_id" value="{{ user.id }}" />
+
+          <section class="form-section">
+            <div class="form-section-head">
+              <h3>Stammdaten</h3>
+              <p>Diese Angaben bestimmen Login, Anzeige und den Status des Kontos.</p>
+            </div>
+            <div class="form-columns form-columns-wide">
+              <label>
+                <span>Benutzername</span>
+                <input type="text" name="username" autocomplete="username" value="{{ user.username }}" required />
+              </label>
+              <label>
+                <span>Vollständiger Name</span>
+                <input type="text" name="full_name" autocomplete="name" value="{{ user.full_name }}" required />
+              </label>
+              <label>
+                <span>Neues Passwort</span>
+                <input type="password" name="password" autocomplete="new-password" placeholder="Nur ausfüllen, wenn das Passwort geändert werden soll" />
+                <small class="field-help">Leer lassen, wenn das aktuelle Passwort unverändert bleiben soll.</small>
+              </label>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="form-section-head">
+              <h3>Rolle und Berechtigungen</h3>
+              <p>Hier steuerst du, welche Bereiche der Benutzer nutzen darf.</p>
+            </div>
+            <div class="form-columns form-columns-wide">
+              <label>
+                <span>Rolle</span>
+                <select name="role">
+                  {% for role in roles %}
+                  <option value="{{ role }}" {% if user.role.value == role %}selected{% endif %}>{{ role | role_label }}</option>
+                  {% endfor %}
+                </select>
+              </label>
+              <label>
+                <span>Status</span>
+                <select name="is_active">
+                  <option value="true" {% if user.is_active %}selected{% endif %}>Aktiv</option>
+                  <option value="false" {% if not user.is_active %}selected{% endif %}>Deaktiviert</option>
+                </select>
+              </label>
+            </div>
+
+            <div class="inline-option">
+              <label class="checkbox-row">
+                <input type="checkbox" name="can_manage_schedules" {% if user.can_manage_schedules %}checked{% endif %} />
+                <span>Darf Zeitpläne verwalten</span>
+              </label>
+              <small class="field-help">Für Admins immer sinnvoll. Bei Lehrpersonen nur aktivieren, wenn sie selbst Regeln pflegen sollen.</small>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="form-section-head">
+              <h3>Schulzimmer-Zuweisung</h3>
+              <p>
+                {% if user.role.value == "ADMIN" %}
+                Admins erhalten automatisch Zugriff auf alle Schulzimmer. Die Auswahl dient hier nur zur Übersicht.
+                {% else %}
+                Diese Lehrperson sieht und steuert nur die hier ausgewählten Schulzimmer.
+                {% endif %}
+              </p>
+            </div>
+            <fieldset class="checkbox-grid checkbox-grid-two">
+              <legend>Verfügbare Schulzimmer</legend>
+              {% for classroom in classrooms %}
+              <label class="checkbox-row">
+                <input
+                  type="checkbox"
+                  name="classroom_ids"
+                  value="{{ classroom.id }}"
+                  {% if classroom in user.assigned_classrooms %}checked{% endif %}
+                />
+                <span>{{ classroom.name }}</span>
+              </label>
+              {% endfor %}
+            </fieldset>
+
+            {% if user.assigned_classrooms %}
+            <div class="hint-box">
+              <strong>Aktuell zugewiesen</strong>
+              <div class="tag-row">
+                {% for classroom in user.assigned_classrooms %}
+                <span class="tag tag-soft">{{ classroom.name }}</span>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+          </section>
+
+          <button type="submit">Änderungen speichern</button>
+        </form>
+      </details>
       {% endfor %}
     </div>
   </article>

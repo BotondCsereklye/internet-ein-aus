@@ -1,31 +1,91 @@
 {% extends "base.html" %}
 {% block content %}
+{% set internal_count = internal_allowed_cidrs.split(',') | map('trim') | reject('equalto', '') | list | length %}
 <section class="page-header">
   <div>
     <span class="eyebrow">Admin</span>
     <h1>Globale Einstellungen</h1>
-    <p>Netzwerkinterne Ziele, Standardzustand ausserhalb von Zeitplänen und DNS-Refresh.</p>
+    <p>Hier definierst du die Grundregeln, die für alle Schulzimmer gelten, wenn keine manuelle Schaltung oder Zeitplanregel greift.</p>
   </div>
 </section>
 
+<section class="summary-grid">
+  <article class="summary-card">
+    <span class="summary-label">Standardzustand</span>
+    <strong class="summary-value">{{ schedule_default_state | internet_state_label }}</strong>
+    <p>Gilt ausserhalb von Zeitplanfenstern.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Interne Zielnetze</span>
+    <strong class="summary-value">{{ internal_count }}</strong>
+    <p>Bleiben auch bei gesperrtem Internet weiterhin direkt erreichbar.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">DNS-/Policy-Refresh</span>
+    <strong class="summary-value">{{ dns_refresh_interval_minutes }} Min.</strong>
+    <p>Änderungen werden nach dem Speichern direkt neu eingeplant.</p>
+  </article>
+</section>
+
 <section class="panel">
+  <div class="panel-split">
+    <div class="section-intro">
+      <h2>Zentrale Vorgaben</h2>
+      <p>Diese Einstellungen beeinflussen alle Räume gleichzeitig. Änderungen sollten deshalb bewusst und nachvollziehbar erfolgen.</p>
+    </div>
+    <div class="tip-card">
+      <strong>Wo sehe ich die Wirkung?</strong>
+      <p>Im Dashboard, in den einzelnen Schulzimmern und im Audit-Log siehst du sofort, was sich nach dem Speichern geändert hat.</p>
+    </div>
+  </div>
+
   <form class="form-grid" method="post" action="/admin/settings">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-    <label>
-      <span>Intern erlaubte CIDRs</span>
-      <textarea name="internal_allowed_cidrs" rows="4">{{ internal_allowed_cidrs }}</textarea>
-    </label>
-    <label>
-      <span>Standardzustand ausserhalb von Zeitplänen</span>
-      <select name="schedule_default_state">
-        <option value="INTERNET_ON" {% if schedule_default_state == "INTERNET_ON" %}selected{% endif %}>Internet ein</option>
-        <option value="INTERNET_OFF" {% if schedule_default_state == "INTERNET_OFF" %}selected{% endif %}>Internet aus</option>
-      </select>
-    </label>
-    <label>
-      <span>DNS-/Policy-Refresh (Minuten)</span>
-      <input type="number" name="dns_refresh_interval_minutes" value="{{ dns_refresh_interval_minutes }}" min="1" max="1440" />
-    </label>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <h3>1. Interne Ziele</h3>
+        <p>Netze oder Systeme, die auch bei gesperrtem Internet erreichbar bleiben sollen, z. B. Schulserver, Druckdienste oder Lernplattformen im internen Netz.</p>
+      </div>
+      <label>
+        <span>Intern erlaubte CIDRs</span>
+        <textarea name="internal_allowed_cidrs" rows="4">{{ internal_allowed_cidrs }}</textarea>
+        <small class="field-help">Mehrere Netze mit Komma trennen, z. B. <code>10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16</code>.</small>
+      </label>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <h3>2. Verhalten ausserhalb von Zeitplänen</h3>
+        <p>Lege fest, was passieren soll, wenn für ein Schulzimmer aktuell keine Zeitplanregel aktiv ist.</p>
+      </div>
+      <label>
+        <span>Standardzustand ausserhalb von Zeitplänen</span>
+        <select name="schedule_default_state">
+          <option value="INTERNET_ON" {% if schedule_default_state == "INTERNET_ON" %}selected{% endif %}>Internet freigegeben</option>
+          <option value="INTERNET_OFF" {% if schedule_default_state == "INTERNET_OFF" %}selected{% endif %}>Internet gesperrt</option>
+        </select>
+        <small class="field-help">Dieser Zustand wird automatisch angewendet, sobald kein aktiver Zeitplan und keine manuelle Schaltung mehr greift.</small>
+      </label>
+    </section>
+
+    <section class="form-section">
+      <div class="form-section-head">
+        <h3>3. Aktualisierungsintervall</h3>
+        <p>Bestimmt, wie oft DNS-Auflösungen und Policy-Dateien im Hintergrund erneuert werden.</p>
+      </div>
+      <label>
+        <span>DNS-/Policy-Refresh (Minuten)</span>
+        <input type="number" name="dns_refresh_interval_minutes" value="{{ dns_refresh_interval_minutes }}" min="1" max="1440" />
+        <small class="field-help">Kürzere Intervalle reagieren schneller auf geänderte DNS-Ziele, erzeugen aber mehr Hintergrundaktivität.</small>
+      </label>
+    </section>
+
+    <div class="hint-box">
+      <strong>Direkter Überblick</strong>
+      <p>Die Auswirkungen siehst du direkt im <a href="/">Dashboard</a>, in den einzelnen <a href="/admin/classrooms">Schulzimmern</a> und im <a href="/audit">Audit-Log</a>. Nach dem Speichern wird der DNS-/Policy-Refresh sofort neu geplant.</p>
+    </div>
+
     <button type="submit">Einstellungen speichern</button>
   </form>
 </section>

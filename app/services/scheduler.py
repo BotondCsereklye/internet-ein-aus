@@ -20,7 +20,7 @@ from app.services.settings import get_dns_refresh_interval_minutes, get_schedule
 logger = logging.getLogger(__name__)
 
 
-def run_schedule_iteration(session_factory, firewall_backend, app_settings: Settings) -> None:
+def run_schedule_iteration(session_factory, firewall_backend, app_settings: Settings, webfilter_backend=None) -> None:
     tz = ZoneInfo(app_settings.timezone)
     now = datetime.now(tz).replace(tzinfo=None)
     with session_factory() as session:
@@ -53,16 +53,18 @@ def run_schedule_iteration(session_factory, firewall_backend, app_settings: Sett
         else:
             session.rollback()
 
-    sync_firewall_state(session_factory, firewall_backend, app_settings)
+    sync_firewall_state(session_factory, firewall_backend, app_settings, webfilter_backend)
 
 
-def sync_firewall_state(session_factory, firewall_backend, app_settings: Settings) -> None:
+def sync_firewall_state(session_factory, firewall_backend, app_settings: Settings, webfilter_backend=None) -> None:
     with session_factory() as session:
         policies, internal_cidrs = build_classroom_policies(session, app_settings)
     firewall_backend.sync(policies, internal_cidrs)
+    if webfilter_backend:
+        webfilter_backend.sync(policies, internal_cidrs)
 
 
-def start_scheduler(session_factory, firewall_backend, app_settings: Settings) -> AsyncIOScheduler | None:
+def start_scheduler(session_factory, firewall_backend, app_settings: Settings, webfilter_backend=None) -> AsyncIOScheduler | None:
     if not app_settings.scheduler_enabled:
         logger.info("Scheduler is disabled by configuration")
         return None
@@ -70,7 +72,7 @@ def start_scheduler(session_factory, firewall_backend, app_settings: Settings) -
     scheduler.add_job(
         run_schedule_iteration,
         trigger=IntervalTrigger(seconds=app_settings.scheduler_interval_seconds),
-        args=[session_factory, firewall_backend, app_settings],
+        args=[session_factory, firewall_backend, app_settings, webfilter_backend],
         id="schedule-runner",
         max_instances=1,
         coalesce=True,
@@ -81,7 +83,7 @@ def start_scheduler(session_factory, firewall_backend, app_settings: Settings) -
     scheduler.add_job(
         sync_firewall_state,
         trigger=IntervalTrigger(minutes=refresh_minutes),
-        args=[session_factory, firewall_backend, app_settings],
+        args=[session_factory, firewall_backend, app_settings, webfilter_backend],
         id="policy-sync",
         max_instances=1,
         coalesce=True,
@@ -90,3 +92,13 @@ def start_scheduler(session_factory, firewall_backend, app_settings: Settings) -
     scheduler.start()
     logger.info("Scheduler started with interval=%ss", app_settings.scheduler_interval_seconds)
     return scheduler
+
+
+def reschedule_dns_refresh(scheduler: AsyncIOScheduler | None, refresh_minutes: int) -> None:
+    if not scheduler:
+        return
+    scheduler.reschedule_job(
+        "policy-sync",
+        trigger=IntervalTrigger(minutes=refresh_minutes),
+    )
+    logger.info("Rescheduled policy-sync to interval=%sm", refresh_minutes)

@@ -23,6 +23,8 @@ def ensure_runtime_directories(app_settings: Settings) -> None:
         (app_settings.base_dir / relative_path).mkdir(parents=True, exist_ok=True)
     Path(app_settings.firewall_state_file).resolve().parent.mkdir(parents=True, exist_ok=True)
     Path(app_settings.firewall_dry_run_output).resolve().parent.mkdir(parents=True, exist_ok=True)
+    Path(app_settings.webfilter_dry_run_output).resolve().parent.mkdir(parents=True, exist_ok=True)
+    Path(app_settings.squid_config_file).resolve().parent.mkdir(parents=True, exist_ok=True)
 
 
 def initialize_database(session: Session, app_settings: Settings) -> None:

@@ -42,12 +42,13 @@ class NftablesFirewallBackend(FirewallBackend):
     mode = "nftables"
 
     def __init__(self, app_settings: Settings) -> None:
+        self.app_settings = app_settings
         self.nft_binary = app_settings.nft_binary
         self.state_file = Path(app_settings.firewall_state_file)
         self.apply_enabled = app_settings.firewall_apply_enabled
 
     def sync(self, policies: list[ClassroomPolicy], internal_cidrs: list[str]) -> None:
-        content = render_nftables_ruleset(policies, internal_cidrs)
+        content = render_nftables_ruleset(policies, internal_cidrs, self.app_settings)
         self.state_file.write_text(content, encoding="utf-8")
         logger.info("Managed nftables ruleset written to %s", self.state_file)
         if not self.apply_enabled:
@@ -65,7 +66,8 @@ class NftablesFirewallBackend(FirewallBackend):
         logger.info("Managed nftables ruleset successfully applied")
 
 
-def render_nftables_ruleset(policies: list[ClassroomPolicy], internal_cidrs: list[str]) -> str:
+def render_nftables_ruleset(policies: list[ClassroomPolicy], internal_cidrs: list[str], app_settings: Settings) -> str:
+    proxy_redirect_enabled = app_settings.webfilter_backend == "squid"
     lines = [
         "# Managed by Classroom Internet Control",
         "flush table inet classroomctl",
@@ -81,6 +83,39 @@ def render_nftables_ruleset(policies: list[ClassroomPolicy], internal_cidrs: lis
                     "  }",
                 ]
             )
+    if proxy_redirect_enabled:
+        lines.extend(
+            [
+                "  chain classroom_prerouting {",
+                "    type nat hook prerouting priority dstnat; policy accept;",
+            ]
+        )
+        for policy in policies:
+            if policy.internet_state != "INTERNET_OFF":
+                continue
+            lines.append(f"    # redirect {policy.classroom_name} ({policy.subnet_cidr}) to local squid")
+            if internal_cidrs:
+                lines.append(
+                    f"    ip saddr {policy.subnet_cidr} ip daddr {{ " + ", ".join(internal_cidrs) + " } return"
+                )
+            lines.append(
+                f"    ip saddr {policy.subnet_cidr} tcp dport 80 redirect to :{app_settings.squid_http_port}"
+            )
+            lines.append(
+                f"    ip saddr {policy.subnet_cidr} tcp dport 443 redirect to :{app_settings.squid_https_port}"
+            )
+        lines.extend(
+            [
+                "  }",
+                "  chain classroom_input {",
+                "    type filter hook input priority filter; policy accept;",
+            ]
+        )
+        for policy in policies:
+            lines.append(
+                f"    ip saddr {policy.subnet_cidr} tcp dport {{ {app_settings.squid_http_port}, {app_settings.squid_https_port} }} accept"
+            )
+        lines.append("  }")
     lines.extend(
         [
             "  chain classroom_forward {",
@@ -96,7 +131,7 @@ def render_nftables_ruleset(policies: list[ClassroomPolicy], internal_cidrs: lis
         if policy.internet_state == "INTERNET_ON":
             lines.append(f"    ip saddr {policy.subnet_cidr} accept")
         else:
-            if policy.resolved_ipv4:
+            if policy.resolved_ipv4 and not proxy_redirect_enabled:
                 lines.append(f"    ip saddr {policy.subnet_cidr} ip daddr @classroom_{policy.classroom_id}_allow_v4 accept")
             lines.append(f"    ip saddr {policy.subnet_cidr} drop")
     lines.extend(["  }", "}"])

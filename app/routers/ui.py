@@ -7,14 +7,16 @@ from fastapi.responses import RedirectResponse
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.auth import PASSWORD_MIN_LENGTH
 from app.dependencies import add_flash, get_current_user, get_db, render_template, require_admin, require_schedule_manager, verify_csrf
-from app.enums import InternetState, ScheduleAction, UserRole
+from app.enums import InternetState, ScheduleAction, UserRole, WhitelistRuleType
 from app.models import AuditLog, Classroom, ClassroomWhitelistEntry, ScheduleRule, User, WhitelistTemplate, WhitelistTemplateEntry
 from app.services.operations import (
     add_classroom_whitelist_entry,
     add_template_entry,
     apply_template_to_classroom,
     can_access_classroom,
+    change_user_password,
     create_or_update_classroom,
     create_or_update_template,
     create_or_update_user,
@@ -26,14 +28,16 @@ from app.services.operations import (
     save_global_settings,
     set_classroom_state,
 )
-from app.services.policy import effective_whitelist_hosts
+from app.services.policy import effective_whitelist_hosts, effective_whitelist_rules
 from app.services.schedule_logic import WEEKDAY_LABELS
+from app.services.scheduler import reschedule_dns_refresh
 from app.services.settings import (
     SETTING_DNS_REFRESH_INTERVAL_MINUTES,
     SETTING_INTERNAL_ALLOWED_CIDRS,
     SETTING_SCHEDULE_DEFAULT_STATE,
     get_setting,
 )
+from app.ui_labels import internet_state_label
 
 
 router = APIRouter(tags=["ui"])
@@ -73,17 +77,64 @@ def teacher_classrooms(user: User, db: Session) -> list[Classroom]:
 def dashboard(request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     classrooms = teacher_classrooms(current_user, db)
     templates = db.scalars(select(WhitelistTemplate).order_by(WhitelistTemplate.name)).all()
+    classroom_stats = {
+        "total": len(classrooms),
+        "internet_off": sum(1 for classroom in classrooms if classroom.internet_state == InternetState.INTERNET_OFF),
+        "manual": sum(1 for classroom in classrooms if classroom.state_source == "manual"),
+        "schedule": sum(1 for classroom in classrooms if classroom.state_source == "schedule"),
+    }
     return render_template(
         request,
         "dashboard.html",
         {
             "page_title": "Dashboard",
             "classrooms": classrooms,
+            "classroom_stats": classroom_stats,
             "templates": templates,
             "weekday_labels": WEEKDAY_LABELS,
             "current_user": current_user,
         },
     )
+
+
+@router.get("/account")
+def account_page(request: Request, current_user: User = Depends(get_current_user)):
+    return render_template(
+        request,
+        "account.html",
+        {
+            "page_title": "Mein Konto",
+            "current_user": current_user,
+            "password_min_length": PASSWORD_MIN_LENGTH,
+        },
+    )
+
+
+@router.post("/account/password")
+async def update_own_password(
+    request: Request,
+    current_password: str = Form(...),
+    new_password: str = Form(...),
+    confirm_password: str = Form(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    _csrf: None = Depends(verify_csrf),
+):
+    try:
+        change_user_password(
+            db,
+            actor=current_user,
+            user=current_user,
+            current_password=current_password,
+            new_password=new_password,
+            confirm_password=confirm_password,
+        )
+    except ValueError as exc:
+        add_flash(request, "error", str(exc))
+    else:
+        db.commit()
+        add_flash(request, "success", "Dein Passwort wurde aktualisiert.")
+    return RedirectResponse(url="/account", status_code=status.HTTP_303_SEE_OTHER)
 
 
 @router.get("/classrooms/{classroom_id}")
@@ -104,6 +155,7 @@ def classroom_detail(
         {
             "page_title": classroom.name,
             "classroom": classroom,
+            "effective_rules": effective_whitelist_rules(classroom),
             "effective_hosts": effective_whitelist_hosts(classroom),
             "all_templates": templates,
             "all_teachers": teachers,
@@ -135,7 +187,7 @@ async def toggle_classroom(
     )
     db.commit()
     request.app.state.firewall_sync()
-    add_flash(request, "success", f"{classroom.name} wurde auf {state.value} gesetzt.")
+    add_flash(request, "success", f"{classroom.name} wurde auf {internet_state_label(state)} gesetzt.")
     return RedirectResponse(url=f"/classrooms/{classroom_id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
@@ -159,14 +211,10 @@ async def add_whitelist(
     else:
         db.commit()
         request.app.state.firewall_sync()
-        if value.strip().lower() != entry.normalized_host:
-            add_flash(
-                request,
-                "success",
-                f"Whitelist-Eintrag gespeichert. Verwendet wird Host {entry.normalized_host}; URL-Pfade werden im MVP ignoriert.",
-            )
+        if entry.rule_type.value == "URL_PREFIX":
+            add_flash(request, "success", "URL-/Pfad-Freigabe gespeichert.")
         else:
-            add_flash(request, "success", "Whitelist-Eintrag gespeichert.")
+            add_flash(request, "success", "Host-Freigabe gespeichert.")
     return RedirectResponse(url=f"/classrooms/{classroom_id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
@@ -188,7 +236,7 @@ async def delete_whitelist(
     remove_classroom_whitelist_entry(db, entry=entry, actor=current_user)
     db.commit()
     request.app.state.firewall_sync()
-    add_flash(request, "success", "Whitelist-Eintrag entfernt.")
+    add_flash(request, "success", "Freigaberegel entfernt.")
     return RedirectResponse(url=f"/classrooms/{classroom_id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
@@ -350,12 +398,19 @@ async def upsert_user(
 def classroom_admin(request: Request, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
     classrooms = db.scalars(select(Classroom).options(selectinload(Classroom.teachers)).order_by(Classroom.name)).all()
     teachers = db.scalars(select(User).where(User.role == UserRole.TEACHER).order_by(User.full_name)).all()
+    classroom_stats = {
+        "total": len(classrooms),
+        "with_vlan": sum(1 for classroom in classrooms if classroom.vlan_id),
+        "teachers": len(teachers),
+        "assignments": sum(len(classroom.teachers) for classroom in classrooms),
+    }
     return render_template(
         request,
         "classrooms.html",
         {
             "page_title": "Schulzimmer",
             "classrooms": classrooms,
+            "classroom_stats": classroom_stats,
             "teachers": teachers,
             "current_user": current_user,
         },
@@ -398,13 +453,34 @@ async def upsert_classroom(
 
 @router.get("/admin/templates")
 def template_admin(request: Request, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
-    templates = db.scalars(select(WhitelistTemplate).options(selectinload(WhitelistTemplate.entries)).order_by(WhitelistTemplate.name)).all()
+    templates = db.scalars(
+        select(WhitelistTemplate)
+        .options(selectinload(WhitelistTemplate.entries), selectinload(WhitelistTemplate.classrooms))
+        .order_by(WhitelistTemplate.name)
+    ).all()
+    template_stats = {
+        "total": len(templates),
+        "rules": sum(len(template.entries) for template in templates),
+        "hosts": sum(
+            1
+            for template in templates
+            for entry in template.entries
+            if entry.rule_type == WhitelistRuleType.HOST
+        ),
+        "urls": sum(
+            1
+            for template in templates
+            for entry in template.entries
+            if entry.rule_type == WhitelistRuleType.URL_PREFIX
+        ),
+    }
     return render_template(
         request,
         "templates.html",
         {
             "page_title": "Templates",
             "templates": templates,
+            "template_stats": template_stats,
             "current_user": current_user,
         },
     )
@@ -451,7 +527,7 @@ async def add_template_host(
     else:
         db.commit()
         request.app.state.firewall_sync()
-        add_flash(request, "success", "Template-Eintrag gespeichert.")
+        add_flash(request, "success", "Template-Regel gespeichert.")
     return RedirectResponse(url="/admin/templates", status_code=status.HTTP_303_SEE_OTHER)
 
 
@@ -470,7 +546,7 @@ async def delete_template_host(
     remove_template_entry(db, entry=entry, actor=current_user)
     db.commit()
     request.app.state.firewall_sync()
-    add_flash(request, "success", "Template-Eintrag entfernt.")
+    add_flash(request, "success", "Template-Regel entfernt.")
     return RedirectResponse(url="/admin/templates", status_code=status.HTTP_303_SEE_OTHER)
 
 
@@ -512,6 +588,7 @@ async def update_settings(
     )
     db.commit()
     request.app.state.firewall_sync()
+    reschedule_dns_refresh(getattr(request.app.state, "scheduler", None), dns_refresh_interval_minutes)
     add_flash(request, "success", "Einstellungen gespeichert.")
     return RedirectResponse(url="/admin/settings", status_code=status.HTTP_303_SEE_OTHER)
 
@@ -523,11 +600,18 @@ def audit_log(request: Request, db: Session = Depends(get_db), current_user: Use
         classroom_ids = [classroom.id for classroom in current_user.assigned_classrooms]
         query = query.where((AuditLog.classroom_id.in_(classroom_ids)) | (AuditLog.actor_user_id == current_user.id))
     entries = db.scalars(query).all()
+    audit_stats = {
+        "entries": len(entries),
+        "actors": len({entry.actor_username for entry in entries}),
+        "classrooms": len({entry.classroom_id for entry in entries if entry.classroom_id is not None}),
+        "latest_entry": entries[0] if entries else None,
+    }
     return render_template(
         request,
         "audit.html",
         {
             "page_title": "Audit-Log",
+            "audit_stats": audit_stats,
             "entries": entries,
             "current_user": current_user,
         },

@@ -21,3 +21,14 @@ def login_via_form(client: TestClient, username: str, password: str) -> None:
         follow_redirects=True,
     )
     assert result.status_code == 200
+
+
+def logout_via_form(client: TestClient) -> None:
+    response = client.get("/account")
+    csrf_token = extract_csrf_token(response.text)
+    result = client.post(
+        "/logout",
+        data={"csrf_token": csrf_token},
+        follow_redirects=True,
+    )
+    assert result.status_code == 200

@@ -4,83 +4,191 @@
   <div>
     <span class="eyebrow">Admin</span>
     <h1>Schulzimmerverwaltung</h1>
-    <p>Subnetze, VLANs und Lehrpersonen-Zuweisungen für alle Räume.</p>
+    <p>Hier legst du Räume an, pflegst Netzangaben und entscheidest, welche Lehrpersonen welche Schulzimmer sehen und steuern dürfen.</p>
   </div>
 </section>
 
+<section class="summary-grid">
+  <article class="summary-card">
+    <span class="summary-label">Schulzimmer</span>
+    <strong class="summary-value">{{ classroom_stats.total }}</strong>
+    <p>So viele Räume sind aktuell im System hinterlegt.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Mit VLAN</span>
+    <strong class="summary-value">{{ classroom_stats.with_vlan }}</strong>
+    <p>Diese Räume haben bereits eine VLAN-ID erfasst.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Lehrpersonen</span>
+    <strong class="summary-value">{{ classroom_stats.teachers }}</strong>
+    <p>Diese Lehrpersonen können Räumen zugewiesen werden.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Zuweisungen</span>
+    <strong class="summary-value">{{ classroom_stats.assignments }}</strong>
+    <p>So oft ist aktuell eine Lehrperson einem Raum zugeordnet.</p>
+  </article>
+</section>
+
 <section class="detail-grid">
-  <article class="panel">
-    <h2>Schulzimmer anlegen</h2>
+  <article class="panel span-full">
+    <div class="panel-split">
+      <div class="section-intro">
+        <h2>Neues Schulzimmer anlegen</h2>
+        <p>Erfasse zuerst Name und Subnetz. Lehrpersonen können direkt hier zugewiesen oder später einzeln ergänzt werden.</p>
+      </div>
+      <div class="tip-card">
+        <strong>Wo sehe ich den Raum später?</strong>
+        <p>Nach dem Speichern erscheint das Schulzimmer im Dashboard, in der Detailansicht und bei den Benutzer-Zuweisungen.</p>
+      </div>
+    </div>
+
     <form class="form-grid" method="post" action="/admin/classrooms">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-      <label>
-        <span>Name</span>
-        <input type="text" name="name" required />
-      </label>
-      <label>
-        <span>Beschreibung</span>
-        <input type="text" name="description" />
-      </label>
-      <label>
-        <span>Subnetz/CIDR</span>
-        <input type="text" name="subnet_cidr" placeholder="192.168.10.0/24" required />
-      </label>
-      <label>
-        <span>VLAN-ID</span>
-        <input type="number" name="vlan_id" min="1" max="4094" />
-      </label>
-      <fieldset class="checkbox-grid">
-        <legend>Lehrpersonen</legend>
-        {% for teacher in teachers %}
-        <label class="checkbox-row">
-          <input type="checkbox" name="teacher_ids" value="{{ teacher.id }}" />
-          <span>{{ teacher.full_name }}</span>
-        </label>
-        {% endfor %}
-      </fieldset>
+      <section class="form-section">
+        <div class="form-section-head">
+          <h3>Raumdaten</h3>
+          <p>Diese Angaben beschreiben das Schulzimmer selbst und seine Netzzuordnung.</p>
+        </div>
+        <div class="form-columns form-columns-wide">
+          <label>
+            <span>Name</span>
+            <input type="text" name="name" placeholder="z. B. B201" required />
+          </label>
+          <label>
+            <span>Beschreibung</span>
+            <input type="text" name="description" placeholder="Optional, z. B. Informatikraum 2. Stock" />
+          </label>
+          <label>
+            <span>Subnetz/CIDR</span>
+            <input type="text" name="subnet_cidr" placeholder="192.168.10.0/24" required />
+          </label>
+          <label>
+            <span>VLAN-ID</span>
+            <input type="number" name="vlan_id" min="1" max="4094" placeholder="Optional" />
+          </label>
+        </div>
+      </section>
+
+      <section class="form-section">
+        <div class="form-section-head">
+          <h3>Lehrpersonen-Zuweisung</h3>
+          <p>Nur die hier markierten Lehrpersonen sehen dieses Schulzimmer in ihrem Dashboard.</p>
+        </div>
+        <fieldset class="checkbox-grid checkbox-grid-two">
+          <legend>Lehrpersonen</legend>
+          {% for teacher in teachers %}
+          <label class="checkbox-row">
+            <input type="checkbox" name="teacher_ids" value="{{ teacher.id }}" />
+            <span>{{ teacher.full_name }}</span>
+          </label>
+          {% else %}
+          <p class="fieldset-help">Noch keine Lehrpersonen vorhanden.</p>
+          {% endfor %}
+        </fieldset>
+      </section>
       <button type="submit">Schulzimmer speichern</button>
     </form>
   </article>
 
   <article class="panel span-full">
-    <h2>Bestehende Schulzimmer</h2>
+    <div class="section-intro">
+      <h2>Bestehende Schulzimmer</h2>
+      <p>Öffne nur den Raum, den du gerade ändern willst. So bleibt die Übersicht auch bei mehreren Zimmern ruhig und gut lesbar.</p>
+    </div>
     <div class="stack">
       {% for classroom in classrooms %}
-      <form class="panel inset-panel form-grid" method="post" action="/admin/classrooms">
-        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-        <input type="hidden" name="classroom_id" value="{{ classroom.id }}" />
-        <label>
-          <span>Name</span>
-          <input type="text" name="name" value="{{ classroom.name }}" required />
-        </label>
-        <label>
-          <span>Beschreibung</span>
-          <input type="text" name="description" value="{{ classroom.description }}" />
-        </label>
-        <label>
-          <span>Subnetz/CIDR</span>
-          <input type="text" name="subnet_cidr" value="{{ classroom.subnet_cidr }}" required />
-        </label>
-        <label>
-          <span>VLAN-ID</span>
-          <input type="number" name="vlan_id" value="{{ classroom.vlan_id or '' }}" min="1" max="4094" />
-        </label>
-        <fieldset class="checkbox-grid">
-          <legend>Lehrpersonen</legend>
-          {% for teacher in teachers %}
-          <label class="checkbox-row">
-            <input
-              type="checkbox"
-              name="teacher_ids"
-              value="{{ teacher.id }}"
-              {% if teacher in classroom.teachers %}checked{% endif %}
-            />
-            <span>{{ teacher.full_name }}</span>
-          </label>
-          {% endfor %}
-        </fieldset>
-        <button type="submit">Änderungen speichern</button>
-      </form>
+      <details class="user-accordion panel inset-panel" {% if loop.first %}open{% endif %}>
+        <summary class="user-accordion-summary">
+          <div class="user-summary-main">
+            <strong>{{ classroom.name }}</strong>
+            <span>{{ classroom.subnet_cidr }}</span>
+          </div>
+          <div class="tag-row">
+            {% if classroom.vlan_id %}
+            <span class="tag tag-info">VLAN {{ classroom.vlan_id }}</span>
+            {% else %}
+            <span class="tag tag-muted">Kein VLAN</span>
+            {% endif %}
+            <span class="tag tag-neutral">{{ classroom.teachers | length }} Lehrpersonen</span>
+          </div>
+        </summary>
+
+        <form class="form-grid user-editor-body" method="post" action="/admin/classrooms">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <input type="hidden" name="classroom_id" value="{{ classroom.id }}" />
+
+          <section class="form-section">
+            <div class="form-section-head">
+              <h3>Netz- und Raumdaten</h3>
+              <p>Diese Angaben definieren, wie der Raum im System erscheint und welchem Netz er zugeordnet ist.</p>
+            </div>
+            <div class="form-columns form-columns-wide">
+              <label>
+                <span>Name</span>
+                <input type="text" name="name" value="{{ classroom.name }}" required />
+              </label>
+              <label>
+                <span>Beschreibung</span>
+                <input type="text" name="description" value="{{ classroom.description }}" />
+              </label>
+              <label>
+                <span>Subnetz/CIDR</span>
+                <input type="text" name="subnet_cidr" value="{{ classroom.subnet_cidr }}" required />
+              </label>
+              <label>
+                <span>VLAN-ID</span>
+                <input type="number" name="vlan_id" value="{{ classroom.vlan_id or '' }}" min="1" max="4094" />
+              </label>
+            </div>
+          </section>
+
+          <section class="form-section">
+            <div class="form-section-head">
+              <h3>Lehrpersonen-Zuweisung</h3>
+              <p>Diese Personen sehen das Schulzimmer im Dashboard und können es steuern.</p>
+            </div>
+            <fieldset class="checkbox-grid checkbox-grid-two">
+              <legend>Lehrpersonen</legend>
+              {% for teacher in teachers %}
+              <label class="checkbox-row">
+                <input
+                  type="checkbox"
+                  name="teacher_ids"
+                  value="{{ teacher.id }}"
+                  {% if teacher in classroom.teachers %}checked{% endif %}
+                />
+                <span>{{ teacher.full_name }}</span>
+              </label>
+              {% endfor %}
+            </fieldset>
+
+            {% if classroom.teachers %}
+            <div class="hint-box">
+              <strong>Aktuell zugewiesen</strong>
+              <div class="tag-row">
+                {% for teacher in classroom.teachers %}
+                <span class="tag tag-soft">{{ teacher.full_name }}</span>
+                {% endfor %}
+              </div>
+            </div>
+            {% endif %}
+          </section>
+
+          <div class="hint-box">
+            <strong>Direktansicht</strong>
+            <p>Freigaben, Zeitpläne und der aktuelle Internetstatus lassen sich in der <a href="/classrooms/{{ classroom.id }}">Raum-Detailansicht</a> verwalten.</p>
+          </div>
+
+          <button type="submit">Änderungen speichern</button>
+        </form>
+      </details>
+      {% else %}
+      <div class="empty-state">
+        <h2>Noch keine Schulzimmer vorhanden</h2>
+        <p>Lege oben den ersten Raum an, damit Lehrpersonen ihn im Dashboard sehen und steuern können.</p>
+      </div>
       {% endfor %}
     </div>
   </article>

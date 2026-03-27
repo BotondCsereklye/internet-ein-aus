@@ -16,3 +16,8 @@ class InternetState(str, Enum):
 class ScheduleAction(str, Enum):
     INTERNET_ON = "INTERNET_ON"
     INTERNET_OFF = "INTERNET_OFF"
+
+
+class WhitelistRuleType(str, Enum):
+    HOST = "HOST"
+    URL_PREFIX = "URL_PREFIX"

@@ -1,0 +1,22 @@
+[Unit]
+Description=Classroom Internet Control Squid Web Filter
+After=network-online.target classroomctl.service
+Wants=network-online.target
+Requires=classroomctl.service
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/squid -N -f /opt/classroomctl/var/classroomctl-squid.conf
+ExecReload=/usr/sbin/squid -k reconfigure -f /opt/classroomctl/var/classroomctl-squid.conf
+Restart=on-failure
+RestartSec=5
+User=proxy
+Group=proxy
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=/opt/classroomctl/var /var/lib/ssl_db /var/log/squid
+
+[Install]
+WantedBy=multi-user.target

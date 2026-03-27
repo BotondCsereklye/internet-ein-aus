@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.auth import hash_password
+from app.auth import hash_password, validate_password_strength, verify_password
 from app.config import Settings
 from app.enums import InternetState, ScheduleAction, UserRole
 from app.models import (
@@ -81,6 +81,7 @@ def create_or_update_user(
     if user is None:
         if not password:
             raise ValueError("Password is required for new users")
+        validate_password_strength(password)
         user = User(
             username=normalized_username,
             full_name=full_name.strip(),
@@ -99,6 +100,7 @@ def create_or_update_user(
         user.can_manage_schedules = can_manage_schedules
         user.is_active = is_active
         if password:
+            validate_password_strength(password)
             user.password_hash = hash_password(password)
         action = "user.updated"
     assign_classrooms_to_user(session, user, classroom_ids)
@@ -114,6 +116,35 @@ def create_or_update_user(
             "role": user.role.value,
             "classroom_ids": [classroom.id for classroom in user.assigned_classrooms],
         },
+    )
+    return user
+
+
+def change_user_password(
+    session: Session,
+    *,
+    actor: User,
+    user: User,
+    current_password: str,
+    new_password: str,
+    confirm_password: str,
+) -> User:
+    if not verify_password(current_password, user.password_hash):
+        raise ValueError("Das aktuelle Passwort ist nicht korrekt.")
+    if new_password != confirm_password:
+        raise ValueError("Die neuen Passwörter stimmen nicht überein.")
+    if current_password == new_password:
+        raise ValueError("Das neue Passwort muss sich vom aktuellen Passwort unterscheiden.")
+    validate_password_strength(new_password)
+    user.password_hash = hash_password(new_password)
+    session.flush()
+    log_action(
+        session,
+        actor,
+        "user.password_changed",
+        "user",
+        entity_id=user.id,
+        details={"changed_by_self": actor.id == user.id},
     )
     return user
 
@@ -221,19 +252,21 @@ def add_classroom_whitelist_entry(
     value: str,
     comment: str,
 ) -> ClassroomWhitelistEntry:
-    normalized_host = normalize_whitelist_target(value)
+    target = normalize_whitelist_target(value)
     existing = session.scalar(
         select(ClassroomWhitelistEntry).where(
             ClassroomWhitelistEntry.classroom_id == classroom.id,
-            ClassroomWhitelistEntry.normalized_host == normalized_host,
+            ClassroomWhitelistEntry.normalized_target == target.normalized_target,
         )
     )
     if existing:
         raise ValueError("Whitelist entry already exists")
     entry = ClassroomWhitelistEntry(
         classroom=classroom,
-        raw_value=value.strip(),
-        normalized_host=normalized_host,
+        raw_value=target.raw_value,
+        rule_type=target.rule_type,
+        normalized_target=target.normalized_target,
+        normalized_host=target.normalized_host,
         comment=comment.strip(),
         created_by=actor,
     )
@@ -246,7 +279,12 @@ def add_classroom_whitelist_entry(
         "classroom_whitelist_entry",
         entity_id=entry.id,
         classroom_id=classroom.id,
-        details={"raw_value": entry.raw_value, "normalized_host": entry.normalized_host},
+        details={
+            "raw_value": entry.raw_value,
+            "rule_type": entry.rule_type.value,
+            "normalized_target": entry.normalized_target,
+            "normalized_host": entry.normalized_host,
+        },
     )
     return entry
 
@@ -258,7 +296,11 @@ def remove_classroom_whitelist_entry(
     actor: User | None,
 ) -> None:
     classroom_id = entry.classroom_id
-    details = {"normalized_host": entry.normalized_host}
+    details = {
+        "rule_type": entry.rule_type.value,
+        "normalized_target": entry.normalized_target,
+        "normalized_host": entry.normalized_host,
+    }
     session.delete(entry)
     session.flush()
     log_action(
@@ -312,19 +354,21 @@ def add_template_entry(
     value: str,
     comment: str,
 ) -> WhitelistTemplateEntry:
-    normalized_host = normalize_whitelist_target(value)
+    target = normalize_whitelist_target(value)
     existing = session.scalar(
         select(WhitelistTemplateEntry).where(
             WhitelistTemplateEntry.template_id == template.id,
-            WhitelistTemplateEntry.normalized_host == normalized_host,
+            WhitelistTemplateEntry.normalized_target == target.normalized_target,
         )
     )
     if existing:
         raise ValueError("Template entry already exists")
     entry = WhitelistTemplateEntry(
         template=template,
-        raw_value=value.strip(),
-        normalized_host=normalized_host,
+        raw_value=target.raw_value,
+        rule_type=target.rule_type,
+        normalized_target=target.normalized_target,
+        normalized_host=target.normalized_host,
         comment=comment.strip(),
     )
     session.add(entry)
@@ -335,13 +379,20 @@ def add_template_entry(
         "template.entry_added",
         "whitelist_template_entry",
         entity_id=entry.id,
-        details={"template_id": template.id, "normalized_host": normalized_host},
+        details={
+            "template_id": template.id,
+            "rule_type": entry.rule_type.value,
+            "normalized_target": entry.normalized_target,
+            "normalized_host": entry.normalized_host,
+        },
     )
     return entry
 
 
 def remove_template_entry(session: Session, *, entry: WhitelistTemplateEntry, actor: User | None) -> None:
     template_id = entry.template_id
+    rule_type = entry.rule_type.value
+    normalized_target = entry.normalized_target
     normalized_host = entry.normalized_host
     session.delete(entry)
     session.flush()
@@ -350,7 +401,12 @@ def remove_template_entry(session: Session, *, entry: WhitelistTemplateEntry, ac
         actor,
         "template.entry_removed",
         "whitelist_template_entry",
-        details={"template_id": template_id, "normalized_host": normalized_host},
+        details={
+            "template_id": template_id,
+            "rule_type": rule_type,
+            "normalized_target": normalized_target,
+            "normalized_host": normalized_host,
+        },
     )
 
 

@@ -6,7 +6,7 @@ from sqlalchemy import Boolean, Column, DateTime, Enum, ForeignKey, Integer, Str
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
-from app.enums import InternetState, ScheduleAction, UserRole
+from app.enums import InternetState, ScheduleAction, UserRole, WhitelistRuleType
 
 
 class TimestampMixin:
@@ -81,7 +81,7 @@ class Classroom(TimestampMixin, Base):
     whitelist_entries: Mapped[list["ClassroomWhitelistEntry"]] = relationship(
         back_populates="classroom",
         cascade="all, delete-orphan",
-        order_by="ClassroomWhitelistEntry.normalized_host",
+        order_by="ClassroomWhitelistEntry.normalized_target",
     )
     templates: Mapped[list["WhitelistTemplate"]] = relationship(
         secondary=classroom_template_assignments,
@@ -97,12 +97,14 @@ class Classroom(TimestampMixin, Base):
 
 class ClassroomWhitelistEntry(TimestampMixin, Base):
     __tablename__ = "classroom_whitelist_entries"
-    __table_args__ = (UniqueConstraint("classroom_id", "normalized_host", name="uq_classroom_host"),)
+    __table_args__ = (UniqueConstraint("classroom_id", "normalized_target", name="uq_classroom_target"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     classroom_id: Mapped[int] = mapped_column(ForeignKey("classrooms.id", ondelete="CASCADE"), nullable=False)
     created_by_user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
-    raw_value: Mapped[str] = mapped_column(String(255), nullable=False)
+    raw_value: Mapped[str] = mapped_column(String(1024), nullable=False)
+    rule_type: Mapped[WhitelistRuleType] = mapped_column(Enum(WhitelistRuleType), nullable=False, default=WhitelistRuleType.HOST)
+    normalized_target: Mapped[str] = mapped_column(String(1024), nullable=False)
     normalized_host: Mapped[str] = mapped_column(String(255), nullable=False)
     comment: Mapped[str] = mapped_column(String(255), default="", nullable=False)
 
@@ -120,7 +122,7 @@ class WhitelistTemplate(TimestampMixin, Base):
     entries: Mapped[list["WhitelistTemplateEntry"]] = relationship(
         back_populates="template",
         cascade="all, delete-orphan",
-        order_by="WhitelistTemplateEntry.normalized_host",
+        order_by="WhitelistTemplateEntry.normalized_target",
     )
     classrooms: Mapped[list[Classroom]] = relationship(
         secondary=classroom_template_assignments,
@@ -130,11 +132,13 @@ class WhitelistTemplate(TimestampMixin, Base):
 
 class WhitelistTemplateEntry(TimestampMixin, Base):
     __tablename__ = "whitelist_template_entries"
-    __table_args__ = (UniqueConstraint("template_id", "normalized_host", name="uq_template_host"),)
+    __table_args__ = (UniqueConstraint("template_id", "normalized_target", name="uq_template_target"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     template_id: Mapped[int] = mapped_column(ForeignKey("whitelist_templates.id", ondelete="CASCADE"), nullable=False)
-    raw_value: Mapped[str] = mapped_column(String(255), nullable=False)
+    raw_value: Mapped[str] = mapped_column(String(1024), nullable=False)
+    rule_type: Mapped[WhitelistRuleType] = mapped_column(Enum(WhitelistRuleType), nullable=False, default=WhitelistRuleType.HOST)
+    normalized_target: Mapped[str] = mapped_column(String(1024), nullable=False)
     normalized_host: Mapped[str] = mapped_column(String(255), nullable=False)
     comment: Mapped[str] = mapped_column(String(255), default="", nullable=False)
 

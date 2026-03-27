@@ -17,6 +17,12 @@ from app.services.operations import (
     create_or_update_template,
     create_or_update_user,
 )
+from app.services.rate_limit import login_limiter
+
+
+@pytest.fixture(autouse=True)
+def _reset_rate_limiter():
+    login_limiter._attempts.clear()
 
 
 @pytest.fixture()
@@ -28,6 +34,9 @@ def settings(tmp_path: Path) -> Settings:
         firewall_backend="dry-run",
         firewall_dry_run_output=str(tmp_path / "firewall-state.json"),
         firewall_state_file=str(tmp_path / "classroomctl.nft"),
+        webfilter_backend="dry-run",
+        webfilter_dry_run_output=str(tmp_path / "webfilter-state.json"),
+        squid_config_file=str(tmp_path / "classroomctl-squid.conf"),
         bootstrap_admin_username="admin",
         bootstrap_admin_password="AdminPass12345!",
         scheduler_enabled=False,
@@ -82,7 +91,7 @@ def seed_basic_data(app):
             session,
             actor=admin,
             name="Math Sites",
-            description="Basic host allow list for tests",
+            description="Basic allow list for tests",
         )
         add_template_entry(session, template=template, actor=admin, value="localhost", comment="local loopback")
         session.commit()

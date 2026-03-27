@@ -10,3 +10,6 @@ var/
 dist/
 build/
 *.egg-info/
+run*.log
+*.out.log
+*.err.log

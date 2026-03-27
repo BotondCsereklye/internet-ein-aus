@@ -9,6 +9,7 @@ from app.dependencies import get_current_user, get_db
 from app.enums import UserRole
 from app.models import AuditLog, Classroom, User, WhitelistTemplate
 from app.schemas import AuditEntryResponse, ClassroomSummary, LoginRequest, ScheduleRuleRequest, ToggleRequest, WhitelistEntryRequest
+from app.services.rate_limit import login_limiter
 from app.services.operations import (
     add_classroom_whitelist_entry,
     apply_template_to_classroom,
@@ -23,9 +24,14 @@ router = APIRouter(prefix="/api", tags=["api"])
 
 @router.post("/auth/login")
 def api_login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
+    client_ip = request.client.host if request.client else "unknown"
+    if not login_limiter.is_allowed(client_ip):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many login attempts")
     user = db.scalar(select(User).where(User.username == payload.username.strip().lower()))
     if not user or not user.is_active or not verify_password(payload.password, user.password_hash):
+        login_limiter.record_attempt(client_ip)
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid credentials")
+    login_limiter.reset(client_ip)
     request.session["user_id"] = user.id
     return {"message": "ok", "user": {"id": user.id, "username": user.username, "role": user.role.value}}
 
@@ -90,7 +96,13 @@ def api_add_whitelist(
     )
     db.commit()
     request.app.state.firewall_sync()
-    return {"message": "created", "entry_id": entry.id, "normalized_host": entry.normalized_host}
+    return {
+        "message": "created",
+        "entry_id": entry.id,
+        "rule_type": entry.rule_type.value,
+        "normalized_target": entry.normalized_target,
+        "normalized_host": entry.normalized_host,
+    }
 
 
 @router.post("/classrooms/{classroom_id}/templates/{template_id}")

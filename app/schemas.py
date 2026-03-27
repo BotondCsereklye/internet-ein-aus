@@ -17,7 +17,7 @@ class ToggleRequest(BaseModel):
 
 
 class WhitelistEntryRequest(BaseModel):
-    value: str = Field(min_length=1, max_length=255)
+    value: str = Field(min_length=1, max_length=1024)
     comment: str = Field(default="", max_length=255)
 
 
@@ -64,7 +64,7 @@ class TemplateCreateRequest(BaseModel):
 
 
 class TemplateEntryRequest(BaseModel):
-    value: str = Field(min_length=1, max_length=255)
+    value: str = Field(min_length=1, max_length=1024)
     comment: str = Field(default="", max_length=255)
 
 

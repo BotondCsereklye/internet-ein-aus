@@ -7,8 +7,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.enums import InternetState, ScheduleAction
+from app.infrastructure.webfilter import render_squid_config
 from app.models import Classroom, User
-from app.services.operations import create_schedule_rule
+from app.services.operations import add_classroom_whitelist_entry, create_schedule_rule
+from app.services.policy import build_classroom_policies
 from app.services.scheduler import run_schedule_iteration
 
 
@@ -66,3 +68,25 @@ def test_schedule_runner_respects_manual_override_and_then_applies_rule(app, set
         classroom = session.get(Classroom, seed_basic_data["classroom_id"])
         assert classroom.internet_state == InternetState.INTERNET_OFF
         assert classroom.manual_override_until is None
+
+
+def test_squid_config_contains_url_prefix_acl(app, settings, seed_basic_data):
+    classroom_id = seed_basic_data["classroom_id"]
+    with app.state.session_factory() as session:
+        teacher = session.scalar(select(User).where(User.username == "teacher1"))
+        classroom = session.scalar(select(Classroom).where(Classroom.id == classroom_id))
+        classroom.internet_state = InternetState.INTERNET_OFF
+        add_classroom_whitelist_entry(
+            session,
+            classroom=classroom,
+            actor=teacher,
+            value="https://example.org/courses/math",
+            comment="Math path",
+        )
+        session.commit()
+        policies, _internal_cidrs = build_classroom_policies(session, settings)
+
+    config = render_squid_config(policies, settings)
+    assert "allow https://example.org/courses/math" in config
+    assert f"acl classroom_{classroom_id}_rule_1 url_regex -i ^https://example\\.org(?::[0-9]+)?/courses/math.*$" in config
+    assert f"http_access deny classroom_{classroom_id}" in config

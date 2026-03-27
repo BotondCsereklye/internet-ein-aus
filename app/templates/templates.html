@@ -3,74 +3,167 @@
 <section class="page-header">
   <div>
     <span class="eyebrow">Admin</span>
-    <h1>Whitelist-Templates</h1>
-    <p>Wiederverwendbare Host-Listen für standardisierte Freigaben.</p>
+    <h1>Freigaberegel-Templates</h1>
+    <p>Hier bündelst du wiederverwendbare Host- und URL-/Pfad-Regeln, die später mit einem Klick mehreren Schulzimmern zugewiesen werden können.</p>
   </div>
 </section>
 
+<section class="summary-grid">
+  <article class="summary-card">
+    <span class="summary-label">Templates</span>
+    <strong class="summary-value">{{ template_stats.total }}</strong>
+    <p>Diese Vorlagen stehen aktuell für Räume bereit.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Regeln total</span>
+    <strong class="summary-value">{{ template_stats.rules }}</strong>
+    <p>Alle gespeicherten Host- und URL-Regeln zusammen.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">Host-Regeln</span>
+    <strong class="summary-value">{{ template_stats.hosts }}</strong>
+    <p>Geben jeweils ganze Websites bzw. Hosts frei.</p>
+  </article>
+  <article class="summary-card">
+    <span class="summary-label">URL-/Pfad-Regeln</span>
+    <strong class="summary-value">{{ template_stats.urls }}</strong>
+    <p>Greifen über den Web-Proxy auf definierte URL-Präfixe.</p>
+  </article>
+</section>
+
 <section class="detail-grid">
-  <article class="panel">
-    <h2>Template anlegen</h2>
+  <article class="panel span-full">
+    <div class="panel-split">
+      <div class="section-intro">
+        <h2>Neues Template anlegen</h2>
+        <p>Lege zuerst Name und Zweck fest. Die einzelnen Freigaben ergänzt du danach direkt innerhalb des Templates.</p>
+      </div>
+      <div class="tip-card">
+        <strong>Wann lohnt sich ein Template?</strong>
+        <p>Immer dann, wenn dieselben Freigaben in mehreren Schulzimmern oder Unterrichtssituationen wiederverwendet werden sollen.</p>
+      </div>
+    </div>
+
     <form class="form-grid" method="post" action="/admin/templates">
       <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-      <label>
-        <span>Name</span>
-        <input type="text" name="name" required />
-      </label>
-      <label>
-        <span>Beschreibung</span>
-        <input type="text" name="description" />
-      </label>
+      <div class="form-columns form-columns-wide">
+        <label>
+          <span>Name</span>
+          <input type="text" name="name" placeholder="z. B. Office 365 Unterricht" required />
+        </label>
+        <label>
+          <span>Beschreibung</span>
+          <input type="text" name="description" placeholder="Optionaler Einsatzzweck oder Hinweis" />
+        </label>
+      </div>
       <button type="submit">Template speichern</button>
     </form>
   </article>
 
   <article class="panel span-full">
-    <h2>Templates</h2>
+    <div class="section-intro">
+      <h2>Bestehende Templates</h2>
+      <p>Öffne eine Vorlage nur dann, wenn du sie wirklich bearbeiten willst. So bleibt die Liste auch mit vielen Regeln übersichtlich.</p>
+    </div>
     <div class="stack">
       {% for template in templates %}
-      <div class="panel inset-panel">
-        <form class="form-grid compact-form" method="post" action="/admin/templates">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-          <input type="hidden" name="template_id" value="{{ template.id }}" />
-          <label>
-            <span>Name</span>
-            <input type="text" name="name" value="{{ template.name }}" required />
-          </label>
-          <label>
-            <span>Beschreibung</span>
-            <input type="text" name="description" value="{{ template.description }}" />
-          </label>
-          <button type="submit">Stammdaten speichern</button>
-        </form>
-        <form class="form-grid compact-form" method="post" action="/admin/templates/{{ template.id }}/entries">
-          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-          <label>
-            <span>URL oder Hostname</span>
-            <input type="text" name="value" placeholder="https://www.schule.ch" required />
-          </label>
-          <label>
-            <span>Kommentar</span>
-            <input type="text" name="comment" />
-          </label>
-          <button type="submit">Eintrag hinzufügen</button>
-        </form>
-        <ul class="entity-list">
-          {% for entry in template.entries %}
-          <li>
-            <div>
-              <strong>{{ entry.normalized_host }}</strong>
-              <span>{{ entry.comment }}</span>
+      <details class="user-accordion panel inset-panel" {% if loop.first %}open{% endif %}>
+        <summary class="user-accordion-summary">
+          <div class="user-summary-main">
+            <strong>{{ template.name }}</strong>
+            <span>{{ template.description or "Keine Beschreibung hinterlegt." }}</span>
+          </div>
+          <div class="tag-row">
+            <span class="tag tag-neutral">{{ template.entries | length }} Regeln</span>
+            <span class="tag tag-info">{{ template.classrooms | length }} Schulzimmer</span>
+          </div>
+        </summary>
+
+        <div class="user-editor-body">
+          <form class="form-grid compact-form" method="post" action="/admin/templates">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <input type="hidden" name="template_id" value="{{ template.id }}" />
+            <section class="form-section">
+              <div class="form-section-head">
+                <h3>Stammdaten</h3>
+                <p>Name und Beschreibung helfen, das Template später schnell der richtigen Unterrichtssituation zuzuordnen.</p>
+              </div>
+              <div class="form-columns form-columns-wide">
+                <label>
+                  <span>Name</span>
+                  <input type="text" name="name" value="{{ template.name }}" required />
+                </label>
+                <label>
+                  <span>Beschreibung</span>
+                  <input type="text" name="description" value="{{ template.description }}" />
+                </label>
+              </div>
+              <button type="submit">Stammdaten speichern</button>
+            </section>
+          </form>
+
+          <form class="form-grid compact-form" method="post" action="/admin/templates/{{ template.id }}/entries">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+            <section class="form-section">
+              <div class="form-section-head">
+                <h3>Regel ergänzen</h3>
+                <p>Hostnamen geben ganze Websites frei. Vollständige URLs werden als URL-/Pfad-Präfix über den Web-Proxy durchgesetzt.</p>
+              </div>
+              <div class="form-columns form-columns-wide">
+                <label>
+                  <span>Hostname oder vollständige URL</span>
+                  <input type="text" name="value" placeholder="https://www.schule.ch/fachbereich" required />
+                </label>
+                <label>
+                  <span>Kommentar</span>
+                  <input type="text" name="comment" placeholder="Optionaler Hinweis für Kolleginnen und Kollegen" />
+                </label>
+              </div>
+              <button type="submit">Eintrag hinzufügen</button>
+            </section>
+          </form>
+
+          <section class="form-section">
+            <div class="form-section-head">
+              <h3>Aktive Regeln</h3>
+              <p>Diese Regeln werden übernommen, sobald das Template einem Schulzimmer zugewiesen ist.</p>
             </div>
-            <form method="post" action="/admin/templates/{{ template.id }}/entries/{{ entry.id }}/delete">
-              <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-              <button class="secondary" type="submit">Entfernen</button>
-            </form>
-          </li>
-          {% else %}
-          <li><div><strong>Keine Template-Einträge</strong><span>Neue Hosts können direkt ergänzt werden.</span></div></li>
-          {% endfor %}
-        </ul>
+            <ul class="entity-list">
+              {% for entry in template.entries %}
+              <li>
+                <div>
+                  <strong>{{ entry.normalized_target }}</strong>
+                  <span>{{ entry.rule_type | whitelist_rule_type_label }}{% if entry.comment %} · {{ entry.comment }}{% endif %}</span>
+                </div>
+                <form method="post" action="/admin/templates/{{ template.id }}/entries/{{ entry.id }}/delete">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+                  <button class="secondary" type="submit">Entfernen</button>
+                </form>
+              </li>
+              {% else %}
+              <li><div><strong>Keine Template-Einträge</strong><span>Neue Host- oder URL-Regeln können direkt ergänzt werden.</span></div></li>
+              {% endfor %}
+            </ul>
+          </section>
+
+          <div class="hint-box">
+            <strong>Eingesetzt in Schulzimmern</strong>
+            {% if template.classrooms %}
+            <div class="tag-row">
+              {% for classroom in template.classrooms %}
+              <span class="tag tag-soft">{{ classroom.name }}</span>
+              {% endfor %}
+            </div>
+            {% else %}
+            <p>Dieses Template ist aktuell noch keinem Schulzimmer zugewiesen.</p>
+            {% endif %}
+          </div>
+        </div>
+      </details>
+      {% else %}
+      <div class="empty-state">
+        <h2>Noch keine Templates vorhanden</h2>
+        <p>Lege oben dein erstes Template an, damit Freigaben für mehrere Schulzimmer wiederverwendbar werden.</p>
       </div>
       {% endfor %}
     </div>

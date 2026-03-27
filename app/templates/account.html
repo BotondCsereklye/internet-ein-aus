@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-header">
+  <div>
+    <span class="eyebrow">Konto</span>
+    <h1>Mein Konto</h1>
+    <p>Persönliche Angaben und Passwort für deinen Zugang.</p>
+  </div>
+</section>
+
+<section class="detail-grid">
+  <article class="panel">
+    <h2>Benutzerprofil</h2>
+    <div class="stack">
+      <div>
+        <strong>Name</strong>
+        <p>{{ current_user.full_name }}</p>
+      </div>
+      <div>
+        <strong>Benutzername</strong>
+        <p>{{ current_user.username }}</p>
+      </div>
+      <div>
+        <strong>Rolle</strong>
+        <p>{{ current_user.role | role_label }}</p>
+      </div>
+    </div>
+  </article>
+
+  <article class="panel">
+    <h2>Passwort ändern</h2>
+    <form class="form-grid" method="post" action="/account/password">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+      <label>
+        <span>Aktuelles Passwort</span>
+        <input type="password" name="current_password" autocomplete="current-password" required />
+      </label>
+      <label>
+        <span>Neues Passwort</span>
+        <input type="password" name="new_password" autocomplete="new-password" required minlength="{{ password_min_length }}" />
+      </label>
+      <label>
+        <span>Neues Passwort bestätigen</span>
+        <input type="password" name="confirm_password" autocomplete="new-password" required minlength="{{ password_min_length }}" />
+      </label>
+      <p class="helper-text">Mindestens {{ password_min_length }} Zeichen, inklusive mindestens einem Buchstaben und einer Zahl.</p>
+      <button type="submit">Passwort aktualisieren</button>
+    </form>
+  </article>
+</section>
+{% endblock %}

@@ -53,9 +53,9 @@ def seed_demo_data(session, app_settings: Settings) -> None:
         name="Lernplattformen",
         description="Beispielhafte zentrale Freigaben fuer Lern- und Testseiten.",
     )
-    existing_template_hosts = {entry.normalized_host for entry in demo_template.entries}
+    existing_template_targets = {entry.normalized_target for entry in demo_template.entries}
     for host in ("localhost", "example.org", "www.wikipedia.org"):
-        if host not in existing_template_hosts:
+        if host not in existing_template_targets:
             add_template_entry(session, template=demo_template, actor=admin, value=host, comment="Demo")
 
     assigned_classroom_ids = [classroom.id for classroom in session.scalars(select(Classroom).order_by(Classroom.name).limit(3)).all()]
