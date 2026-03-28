@@ -7,6 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 from app.enums import InternetState, ScheduleAction
+from app.infrastructure.firewall import render_nftables_ruleset
 from app.infrastructure.webfilter import render_squid_config
 from app.models import Classroom, User
 from app.services.operations import add_classroom_whitelist_entry, create_schedule_rule
@@ -88,5 +89,17 @@ def test_squid_config_contains_url_prefix_acl(app, settings, seed_basic_data):
 
     config = render_squid_config(policies, settings)
     assert "allow https://example.org/courses/math" in config
-    assert f"acl classroom_{classroom_id}_rule_1 url_regex -i ^https://example\\.org(?::[0-9]+)?/courses/math.*$" in config
+    assert f"acl classroom_{classroom_id}_rule_1 url_regex -i ^https://example\\.org(:[0-9]+)?/courses/math.*$" in config
     assert f"http_access deny classroom_{classroom_id}" in config
+
+
+def test_nftables_ruleset_is_rendered_without_flush_statement(app, settings, seed_basic_data):
+    with app.state.session_factory() as session:
+        classroom = session.scalar(select(Classroom).where(Classroom.id == seed_basic_data["classroom_id"]))
+        classroom.internet_state = InternetState.INTERNET_OFF
+        session.commit()
+        policies, internal_cidrs = build_classroom_policies(session, settings)
+
+    ruleset = render_nftables_ruleset(policies, internal_cidrs, settings)
+    assert "flush table inet classroomctl" not in ruleset
+    assert ruleset.startswith("# Managed by Classroom Internet Control\ntable inet classroomctl {\n")

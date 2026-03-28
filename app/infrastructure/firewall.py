@@ -54,6 +54,7 @@ class NftablesFirewallBackend(FirewallBackend):
         if not self.apply_enabled:
             logger.info("firewall_apply_enabled=false, skipping nft command execution")
             return
+        self._delete_existing_table()
         result = subprocess.run(
             [self.nft_binary, "-f", str(self.state_file)],
             capture_output=True,
@@ -65,12 +66,39 @@ class NftablesFirewallBackend(FirewallBackend):
             raise RuntimeError(f"nft apply failed: {result.stderr.strip()}")
         logger.info("Managed nftables ruleset successfully applied")
 
+    def _delete_existing_table(self) -> None:
+        probe = subprocess.run(
+            [self.nft_binary, "list", "table", "inet", "classroomctl"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if probe.returncode == 0:
+            delete_result = subprocess.run(
+                [self.nft_binary, "delete", "table", "inet", "classroomctl"],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if delete_result.returncode != 0:
+                logger.error("nft delete table failed: %s", delete_result.stderr.strip())
+                raise RuntimeError(f"nft delete table failed: {delete_result.stderr.strip()}")
+            logger.info("Deleted existing managed nftables table before re-apply")
+            return
+
+        stderr = probe.stderr.strip()
+        if "No such file or directory" in stderr:
+            logger.info("Managed nftables table does not exist yet, applying fresh table")
+            return
+
+        logger.error("nft table probe failed: %s", stderr)
+        raise RuntimeError(f"nft table probe failed: {stderr}")
+
 
 def render_nftables_ruleset(policies: list[ClassroomPolicy], internal_cidrs: list[str], app_settings: Settings) -> str:
     proxy_redirect_enabled = app_settings.webfilter_backend == "squid"
     lines = [
         "# Managed by Classroom Internet Control",
-        "flush table inet classroomctl",
         "table inet classroomctl {",
     ]
     for policy in policies:

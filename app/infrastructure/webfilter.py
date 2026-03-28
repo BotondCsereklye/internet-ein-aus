@@ -48,12 +48,12 @@ class SquidWebFilterBackend(WebFilterBackend):
 def _url_regex(rule: WhitelistPolicyRule) -> str:
     if rule.rule_type == "HOST":
         host = re.escape(rule.normalized_host)
-        return rf"^https?://{host}(?::[0-9]+)?(?:/.*)?$"
+        return rf"^https?://{host}(:[0-9]+)?(/.*)?$"
 
     parsed = urlparse(rule.normalized_target)
     host = re.escape(parsed.hostname or rule.normalized_host)
     scheme = re.escape(parsed.scheme.lower())
-    port_pattern = re.escape(f":{parsed.port}") if parsed.port else r"(?::[0-9]+)?"
+    port_pattern = re.escape(f":{parsed.port}") if parsed.port else r"(:[0-9]+)?"
     path = parsed.path or "/"
     if parsed.params:
         path = f"{path};{parsed.params}"
@@ -65,7 +65,6 @@ def _url_regex(rule: WhitelistPolicyRule) -> str:
 def render_squid_config(policies: list[ClassroomPolicy], app_settings: Settings) -> str:
     lines = [
         "# Managed by Classroom Internet Control",
-        "dns_v4_first on",
         "cache deny all",
         "via off",
         "forwarded_for delete",
@@ -84,8 +83,6 @@ def render_squid_config(policies: list[ClassroomPolicy], app_settings: Settings)
             f"-s {app_settings.squid_tls_db_path} "
             f"-M {app_settings.squid_dynamic_cert_mem_cache_mb}MB"
         ),
-        "acl localhost src 127.0.0.1/32 ::1",
-        "acl manager proto cache_object",
         "acl step1 at_step SslBump1",
         "ssl_bump peek step1",
         "ssl_bump bump all",
