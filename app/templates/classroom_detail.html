@@ -11,29 +11,6 @@
   </span>
 </section>
 
-<section class="summary-grid">
-  <article class="summary-card">
-    <span class="summary-label">Netz</span>
-    <strong class="summary-value summary-value-compact">{{ classroom.subnet_cidr }}</strong>
-    <p>{% if classroom.vlan_id %}VLAN {{ classroom.vlan_id }}{% else %}Keine VLAN-ID hinterlegt{% endif %}</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Direkte Freigaben</span>
-    <strong class="summary-value">{{ classroom.whitelist_entries | length }}</strong>
-    <p>Individuelle Host- oder URL-Regeln nur für dieses Schulzimmer.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Wirksame Regeln</span>
-    <strong class="summary-value">{{ effective_rules | length }}</strong>
-    <p>Direkte Freigaben plus alle aktiven Template-Regeln.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Zeitpläne</span>
-    <strong class="summary-value">{{ classroom.schedule_rules | length }}</strong>
-    <p>Automatische Regeln für Sperrzeiten und Freigaben.</p>
-  </article>
-</section>
-
 <section class="detail-grid">
   <article class="panel">
     <div class="section-intro">
@@ -85,14 +62,6 @@
       <li><div><strong>Keine direkten Einträge</strong><span>Nur Template-Regeln aktiv.</span></div></li>
       {% endfor %}
     </ul>
-    <div class="hint-box">
-      <strong>Wirksame Freigaberegeln</strong>
-      <p>{% if effective_rules %}{% for rule in effective_rules %}{{ rule.normalized_target }}{% if not loop.last %}, {% endif %}{% endfor %}{% else %}Keine aktiven Freigaberegeln.{% endif %}</p>
-    </div>
-    <div class="hint-box">
-      <strong>Zielhosts für DNS/Proxy</strong>
-      <p>{{ effective_hosts | join(", ") if effective_hosts else "Keine aktiven Zielhosts." }}</p>
-    </div>
   </article>
 
   <article class="panel">

@@ -4,43 +4,14 @@
   <div>
     <span class="eyebrow">Nachvollziehbarkeit</span>
     <h1>Audit-Log</h1>
-    <p>Die letzten 200 Aktionen mit Benutzer, Zeit, Kontext und den gespeicherten Detailinformationen.</p>
+    <p>Die letzten 200 Aktionen mit Benutzer, Zeit und gespeicherten Details.</p>
   </div>
 </section>
 
-<section class="summary-grid">
-  <article class="summary-card">
-    <span class="summary-label">Einträge</span>
-    <strong class="summary-value">{{ audit_stats.entries }}</strong>
-    <p>So viele Ereignisse sind in dieser Ansicht sichtbar.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Beteiligte Benutzer</span>
-    <strong class="summary-value">{{ audit_stats.actors }}</strong>
-    <p>Von diesen Konten stammen die aufgeführten Aktionen.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Betroffene Räume</span>
-    <strong class="summary-value">{{ audit_stats.classrooms }}</strong>
-    <p>So viele Schulzimmer tauchen im aktuellen Ausschnitt auf.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Letzter Eintrag</span>
-    <strong class="summary-value audit-summary-time">{{ audit_stats.latest_entry.created_at | datetime_label if audit_stats.latest_entry else "-" }}</strong>
-    <p>{{ audit_stats.latest_entry.action | audit_action_label if audit_stats.latest_entry else "Noch keine Aktionen vorhanden." }}</p>
-  </article>
-</section>
-
 <section class="panel">
-  <div class="panel-split">
-    <div class="section-intro">
-      <h2>Letzte Änderungen</h2>
-      <p>Jeder Eintrag lässt sich aufklappen und zeigt dann die vollständigen technischen Details.</p>
-    </div>
-    <div class="tip-card">
-      <strong>Wofür ist das nützlich?</strong>
-      <p>Das Audit-Log hilft bei Rückfragen, Fehlersuche und der Nachvollziehbarkeit von Schaltungen, Freigaben und Passwortänderungen.</p>
-    </div>
+  <div class="section-intro">
+    <h2>Letzte Änderungen</h2>
+    <p>Jeder Eintrag zeigt Aktion, Zeitpunkt und die gespeicherten technischen Details.</p>
   </div>
 
   <div class="stack">

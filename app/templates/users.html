@@ -8,40 +8,11 @@
   </div>
 </section>
 
-<section class="summary-grid">
-  <article class="summary-card">
-    <span class="summary-label">Aktive Konten</span>
-    <strong class="summary-value">{{ users | selectattr('is_active') | list | length }}</strong>
-    <p>Diese Benutzer können sich aktuell anmelden.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Lehrpersonen</span>
-    <strong class="summary-value">{{ users | selectattr('role.value', 'equalto', 'TEACHER') | list | length }}</strong>
-    <p>Sehen nur ihre zugewiesenen Schulzimmer.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Administratoren</span>
-    <strong class="summary-value">{{ users | selectattr('role.value', 'equalto', 'ADMIN') | list | length }}</strong>
-    <p>Verwalten die gesamte Plattform.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Deaktiviert</span>
-    <strong class="summary-value">{{ users | rejectattr('is_active') | list | length }}</strong>
-    <p>Bleiben erhalten, können sich aber nicht einloggen.</p>
-  </article>
-</section>
-
 <section class="detail-grid">
   <article class="panel span-full">
-    <div class="panel-split">
-      <div class="section-intro">
-        <h2>Neuen Benutzer anlegen</h2>
-        <p>Am einfachsten zuerst Name, Login und Rolle definieren und danach bei Lehrpersonen die passenden Schulzimmer auswählen.</p>
-      </div>
-      <div class="tip-card">
-        <strong>Wo sehe ich Änderungen?</strong>
-        <p>Neue Rechte wirken sich direkt im Dashboard, bei den Schulzimmern und im Audit-Log aus.</p>
-      </div>
+    <div class="section-intro">
+      <h2>Neuen Benutzer anlegen</h2>
+      <p>Lege zuerst Name, Login und Rolle fest. Schulzimmer sind nur für Lehrpersonen relevant.</p>
     </div>
 
     <form class="form-grid" method="post" action="/admin/users">

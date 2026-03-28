@@ -8,40 +8,11 @@
   </div>
 </section>
 
-<section class="summary-grid">
-  <article class="summary-card">
-    <span class="summary-label">Schulzimmer</span>
-    <strong class="summary-value">{{ classroom_stats.total }}</strong>
-    <p>So viele Räume sind aktuell im System hinterlegt.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Mit VLAN</span>
-    <strong class="summary-value">{{ classroom_stats.with_vlan }}</strong>
-    <p>Diese Räume haben bereits eine VLAN-ID erfasst.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Lehrpersonen</span>
-    <strong class="summary-value">{{ classroom_stats.teachers }}</strong>
-    <p>Diese Lehrpersonen können Räumen zugewiesen werden.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Zuweisungen</span>
-    <strong class="summary-value">{{ classroom_stats.assignments }}</strong>
-    <p>So oft ist aktuell eine Lehrperson einem Raum zugeordnet.</p>
-  </article>
-</section>
-
 <section class="detail-grid">
   <article class="panel span-full">
-    <div class="panel-split">
-      <div class="section-intro">
-        <h2>Neues Schulzimmer anlegen</h2>
-        <p>Erfasse zuerst Name und Subnetz. Lehrpersonen können direkt hier zugewiesen oder später einzeln ergänzt werden.</p>
-      </div>
-      <div class="tip-card">
-        <strong>Wo sehe ich den Raum später?</strong>
-        <p>Nach dem Speichern erscheint das Schulzimmer im Dashboard, in der Detailansicht und bei den Benutzer-Zuweisungen.</p>
-      </div>
+    <div class="section-intro">
+      <h2>Neues Schulzimmer anlegen</h2>
+      <p>Erfasse Name, Subnetz und optional VLAN. Danach können Lehrpersonen zugewiesen werden.</p>
     </div>
 
     <form class="form-grid" method="post" action="/admin/classrooms">
@@ -175,12 +146,6 @@
             </div>
             {% endif %}
           </section>
-
-          <div class="hint-box">
-            <strong>Direktansicht</strong>
-            <p>Freigaben, Zeitpläne und der aktuelle Internetstatus lassen sich in der <a href="/classrooms/{{ classroom.id }}">Raum-Detailansicht</a> verwalten.</p>
-          </div>
-
           <button type="submit">Änderungen speichern</button>
         </form>
       </details>

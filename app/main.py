@@ -50,6 +50,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     firewall_backend = build_firewall_backend(app_settings)
     webfilter_backend = build_webfilter_backend(app_settings)
     templates = Jinja2Templates(directory=str(app_settings.template_dir))
+    # Render internal enum values as teacher-friendly labels directly in Jinja.
     templates.env.filters["audit_action_label"] = audit_action_label
     templates.env.filters["datetime_label"] = datetime_label
     templates.env.filters["entity_type_label"] = entity_type_label
@@ -60,6 +61,8 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
+        # Startup centralizes bootstrap, initial policy sync and the scheduler so
+        # the same code path is used in development, tests and production.
         ensure_runtime_directories(app_settings)
         create_all_tables(engine)
         with session_factory() as session:
@@ -80,6 +83,7 @@ def create_app(settings_override: Settings | None = None) -> FastAPI:
     app.state.templates = templates
     app.state.firewall_backend = firewall_backend
     app.state.webfilter_backend = webfilter_backend
+    # UI routes and API routes both reuse one sync entrypoint after writes.
     app.state.firewall_sync = lambda: sync_firewall_state(
         session_factory,
         firewall_backend,

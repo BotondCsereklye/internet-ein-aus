@@ -29,6 +29,8 @@ class DryRunFirewallBackend(FirewallBackend):
         self.output_path = Path(app_settings.firewall_dry_run_output)
 
     def sync(self, policies: list[ClassroomPolicy], internal_cidrs: list[str]) -> None:
+        # Dry-run keeps the desired Linux state visible in JSON without touching
+        # the host firewall. This is useful for demos, tests and code review.
         payload = {
             "generated_at": datetime.now(timezone.utc).isoformat(),
             "mode": self.mode,
@@ -48,6 +50,8 @@ class NftablesFirewallBackend(FirewallBackend):
         self.apply_enabled = app_settings.firewall_apply_enabled
 
     def sync(self, policies: list[ClassroomPolicy], internal_cidrs: list[str]) -> None:
+        # We always render the full managed ruleset first so the same file can be
+        # inspected in dry-runs and applied unchanged in production.
         content = render_nftables_ruleset(policies, internal_cidrs, self.app_settings)
         self.state_file.write_text(content, encoding="utf-8")
         logger.info("Managed nftables ruleset written to %s", self.state_file)
@@ -96,6 +100,8 @@ class NftablesFirewallBackend(FirewallBackend):
 
 
 def render_nftables_ruleset(policies: list[ClassroomPolicy], internal_cidrs: list[str], app_settings: Settings) -> str:
+    # One managed nftables table contains both the classroom forward policy and,
+    # when Squid is enabled, the local redirect into the web proxy.
     proxy_redirect_enabled = app_settings.webfilter_backend == "squid"
     lines = [
         "# Managed by Classroom Internet Control",

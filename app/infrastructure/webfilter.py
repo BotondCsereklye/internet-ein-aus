@@ -46,6 +46,8 @@ class SquidWebFilterBackend(WebFilterBackend):
 
 
 def _url_regex(rule: WhitelistPolicyRule) -> str:
+    # Squid only understands its own regex flavor. We generate one regex per
+    # stored rule so host rules and URL-prefix rules can share one config format.
     if rule.rule_type == "HOST":
         host = re.escape(rule.normalized_host)
         return rf"^https?://{host}(:[0-9]+)?(/.*)?$"
@@ -63,6 +65,8 @@ def _url_regex(rule: WhitelistPolicyRule) -> str:
 
 
 def render_squid_config(policies: list[ClassroomPolicy], app_settings: Settings) -> str:
+    # The generated config mirrors the classroom policies from the database:
+    # each classroom gets its own src ACL and its own allow/deny decision path.
     lines = [
         "# Managed by Classroom Internet Control",
         "cache deny all",

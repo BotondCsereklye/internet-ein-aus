@@ -65,6 +65,8 @@ def _normalize_host(host: str | None) -> str:
 
 
 def normalize_whitelist_target(value: str) -> ParsedWhitelistTarget:
+    # Users may enter either a host or a full URL. We normalize both into one
+    # predictable shape so validation, storage and Linux backends use the same data.
     raw = value.strip()
     if not raw:
         raise ValueError("Whitelist entry cannot be empty")
@@ -117,6 +119,8 @@ _DNS_CACHE_TTL_SECONDS = 300
 
 
 def resolve_hostname_to_ipv4(hostname: str) -> list[str]:
+    # DNS lookups are cached briefly because policy rebuilds can happen often
+    # while a user is editing rooms, templates or settings.
     now = time.monotonic()
     cached = _dns_cache.get(hostname)
     if cached and (now - cached[1]) < _DNS_CACHE_TTL_SECONDS:
@@ -159,6 +163,8 @@ def effective_whitelist_hosts(classroom: Classroom) -> list[str]:
 
 
 def build_classroom_policies(session: Session, app_settings: Settings) -> tuple[list[ClassroomPolicy], list[str]]:
+    # This is the handover from database state to Linux state: each classroom is
+    # converted into one concrete policy object with resolved hosts and final rules.
     stmt = (
         select(Classroom)
         .options(

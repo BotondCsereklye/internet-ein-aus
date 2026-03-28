@@ -8,40 +8,11 @@
   </div>
 </section>
 
-<section class="summary-grid">
-  <article class="summary-card">
-    <span class="summary-label">Templates</span>
-    <strong class="summary-value">{{ template_stats.total }}</strong>
-    <p>Diese Vorlagen stehen aktuell für Räume bereit.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Regeln total</span>
-    <strong class="summary-value">{{ template_stats.rules }}</strong>
-    <p>Alle gespeicherten Host- und URL-Regeln zusammen.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Host-Regeln</span>
-    <strong class="summary-value">{{ template_stats.hosts }}</strong>
-    <p>Geben jeweils ganze Websites bzw. Hosts frei.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">URL-/Pfad-Regeln</span>
-    <strong class="summary-value">{{ template_stats.urls }}</strong>
-    <p>Greifen über den Web-Proxy auf definierte URL-Präfixe.</p>
-  </article>
-</section>
-
 <section class="detail-grid">
   <article class="panel span-full">
-    <div class="panel-split">
-      <div class="section-intro">
-        <h2>Neues Template anlegen</h2>
-        <p>Lege zuerst Name und Zweck fest. Die einzelnen Freigaben ergänzt du danach direkt innerhalb des Templates.</p>
-      </div>
-      <div class="tip-card">
-        <strong>Wann lohnt sich ein Template?</strong>
-        <p>Immer dann, wenn dieselben Freigaben in mehreren Schulzimmern oder Unterrichtssituationen wiederverwendet werden sollen.</p>
-      </div>
+    <div class="section-intro">
+      <h2>Neues Template anlegen</h2>
+      <p>Lege zuerst Name und Zweck fest. Die einzelnen Freigaben ergänzt du danach direkt im Template.</p>
     </div>
 
     <form class="form-grid" method="post" action="/admin/templates">

@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.auth import PASSWORD_MIN_LENGTH
 from app.dependencies import add_flash, get_current_user, get_db, render_template, require_admin, require_schedule_manager, verify_csrf
-from app.enums import InternetState, ScheduleAction, UserRole, WhitelistRuleType
+from app.enums import InternetState, ScheduleAction, UserRole
 from app.models import AuditLog, Classroom, ClassroomWhitelistEntry, ScheduleRule, User, WhitelistTemplate, WhitelistTemplateEntry
 from app.services.operations import (
     add_classroom_whitelist_entry,
@@ -28,7 +28,6 @@ from app.services.operations import (
     save_global_settings,
     set_classroom_state,
 )
-from app.services.policy import effective_whitelist_hosts, effective_whitelist_rules
 from app.services.schedule_logic import WEEKDAY_LABELS
 from app.services.scheduler import reschedule_dns_refresh
 from app.services.settings import (
@@ -76,22 +75,12 @@ def teacher_classrooms(user: User, db: Session) -> list[Classroom]:
 @router.get("/")
 def dashboard(request: Request, db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
     classrooms = teacher_classrooms(current_user, db)
-    templates = db.scalars(select(WhitelistTemplate).order_by(WhitelistTemplate.name)).all()
-    classroom_stats = {
-        "total": len(classrooms),
-        "internet_off": sum(1 for classroom in classrooms if classroom.internet_state == InternetState.INTERNET_OFF),
-        "manual": sum(1 for classroom in classrooms if classroom.state_source == "manual"),
-        "schedule": sum(1 for classroom in classrooms if classroom.state_source == "schedule"),
-    }
     return render_template(
         request,
         "dashboard.html",
         {
             "page_title": "Dashboard",
             "classrooms": classrooms,
-            "classroom_stats": classroom_stats,
-            "templates": templates,
-            "weekday_labels": WEEKDAY_LABELS,
             "current_user": current_user,
         },
     )
@@ -155,8 +144,6 @@ def classroom_detail(
         {
             "page_title": classroom.name,
             "classroom": classroom,
-            "effective_rules": effective_whitelist_rules(classroom),
-            "effective_hosts": effective_whitelist_hosts(classroom),
             "all_templates": templates,
             "all_teachers": teachers,
             "weekday_labels": WEEKDAY_LABELS,
@@ -398,19 +385,12 @@ async def upsert_user(
 def classroom_admin(request: Request, db: Session = Depends(get_db), current_user: User = Depends(require_admin)):
     classrooms = db.scalars(select(Classroom).options(selectinload(Classroom.teachers)).order_by(Classroom.name)).all()
     teachers = db.scalars(select(User).where(User.role == UserRole.TEACHER).order_by(User.full_name)).all()
-    classroom_stats = {
-        "total": len(classrooms),
-        "with_vlan": sum(1 for classroom in classrooms if classroom.vlan_id),
-        "teachers": len(teachers),
-        "assignments": sum(len(classroom.teachers) for classroom in classrooms),
-    }
     return render_template(
         request,
         "classrooms.html",
         {
             "page_title": "Schulzimmer",
             "classrooms": classrooms,
-            "classroom_stats": classroom_stats,
             "teachers": teachers,
             "current_user": current_user,
         },
@@ -458,29 +438,12 @@ def template_admin(request: Request, db: Session = Depends(get_db), current_user
         .options(selectinload(WhitelistTemplate.entries), selectinload(WhitelistTemplate.classrooms))
         .order_by(WhitelistTemplate.name)
     ).all()
-    template_stats = {
-        "total": len(templates),
-        "rules": sum(len(template.entries) for template in templates),
-        "hosts": sum(
-            1
-            for template in templates
-            for entry in template.entries
-            if entry.rule_type == WhitelistRuleType.HOST
-        ),
-        "urls": sum(
-            1
-            for template in templates
-            for entry in template.entries
-            if entry.rule_type == WhitelistRuleType.URL_PREFIX
-        ),
-    }
     return render_template(
         request,
         "templates.html",
         {
             "page_title": "Templates",
             "templates": templates,
-            "template_stats": template_stats,
             "current_user": current_user,
         },
     )
@@ -600,18 +563,11 @@ def audit_log(request: Request, db: Session = Depends(get_db), current_user: Use
         classroom_ids = [classroom.id for classroom in current_user.assigned_classrooms]
         query = query.where((AuditLog.classroom_id.in_(classroom_ids)) | (AuditLog.actor_user_id == current_user.id))
     entries = db.scalars(query).all()
-    audit_stats = {
-        "entries": len(entries),
-        "actors": len({entry.actor_username for entry in entries}),
-        "classrooms": len({entry.classroom_id for entry in entries if entry.classroom_id is not None}),
-        "latest_entry": entries[0] if entries else None,
-    }
     return render_template(
         request,
         "audit.html",
         {
             "page_title": "Audit-Log",
-            "audit_stats": audit_stats,
             "entries": entries,
             "current_user": current_user,
         },

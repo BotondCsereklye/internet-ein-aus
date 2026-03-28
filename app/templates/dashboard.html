@@ -4,117 +4,53 @@
   <div>
     <span class="eyebrow">Übersicht</span>
     <h1>Schulzimmer</h1>
-    <p>Hier siehst du auf einen Blick, welche Räume gerade freigegeben oder gesperrt sind und wo du direkt eingreifen kannst.</p>
+    <p>Hier schaltest du den Internetzugang deiner sichtbaren Schulzimmer und öffnest die Detailansicht für Freigaben und Zeitpläne.</p>
   </div>
 </section>
 
-<section class="summary-grid dashboard-summary-grid">
-  <article class="summary-card">
-    <span class="summary-label">Sichtbare Räume</span>
-    <strong class="summary-value">{{ classroom_stats.total }}</strong>
-    <p>Diese Schulzimmer erscheinen aktuell in deinem Dashboard.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Internet gesperrt</span>
-    <strong class="summary-value">{{ classroom_stats.internet_off }}</strong>
-    <p>Hier ist der Zugang momentan deaktiviert.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Manuelle Schaltungen</span>
-    <strong class="summary-value">{{ classroom_stats.manual }}</strong>
-    <p>Diese Räume wurden direkt durch eine Person gesetzt.</p>
-  </article>
-  <article class="summary-card">
-    <span class="summary-label">Verfügbare Templates</span>
-    <strong class="summary-value">{{ templates | length }}</strong>
-    <p>Wiederverwendbare Freigaben für Websites und URL-Pfade.</p>
-  </article>
-</section>
-
-<section class="detail-grid">
-  <article class="panel {% if current_user.role.value == 'ADMIN' %}span-full{% endif %}">
-    <div class="section-intro">
-      <h2>Heute im Blick</h2>
-      <p>Jede Raumkarte zeigt Status, Quelle und die wichtigsten Schnellaktionen direkt an.</p>
-    </div>
-
-    <div class="hint-box dashboard-hint">
-      <strong>Wie wirken Änderungen?</strong>
-      <p>Manuelle Schaltungen sind sofort sichtbar. Zeitpläne und Freigaben siehst du in der Detailansicht eines Schulzimmers.</p>
-    </div>
-
-    <div class="dashboard-main-block">
-      {% if classrooms %}
-      <div class="card-grid">
-        {% for classroom in classrooms %}
-        <article class="panel inset-panel classroom-card">
-          <div class="panel-title-row">
-            <div>
-              <h2>{{ classroom.name }}</h2>
-              <p>{{ classroom.subnet_cidr }}{% if classroom.vlan_id %} · VLAN {{ classroom.vlan_id }}{% endif %}</p>
-            </div>
-            <span class="status-pill {{ 'status-on' if classroom.internet_state.value == 'INTERNET_ON' else 'status-off' }}">
-              {{ classroom.internet_state | internet_state_label }}
-            </span>
-          </div>
-          <p>{{ classroom.description or "Keine Beschreibung hinterlegt." }}</p>
-          <div class="meta-line">
-            <span>Quelle: {{ classroom.state_source | state_source_label }}</span>
-            {% if classroom.manual_override_until %}
-            <span>Manuell bis {{ classroom.manual_override_until.strftime('%d.%m.%Y %H:%M') }}</span>
-            {% endif %}
-          </div>
-          <form class="inline-actions" method="post" action="/classrooms/{{ classroom.id }}/toggle">
-            <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-            <button type="submit" name="state" value="INTERNET_ON">Internet ein</button>
-            <button class="danger" type="submit" name="state" value="INTERNET_OFF">Internet aus</button>
-            <a class="link-button" href="/classrooms/{{ classroom.id }}">Details</a>
-          </form>
-        </article>
-        {% endfor %}
-      </div>
-      {% else %}
-      <div class="empty-state">
-        <h2>Noch keine Schulzimmer sichtbar</h2>
-        {% if current_user.role.value == "ADMIN" %}
-        <p>Lege zuerst Schulzimmer an oder weise Lehrpersonen Räume zu. Danach erscheint die Steuerung automatisch im Dashboard.</p>
-        <div class="inline-actions">
-          <a class="link-button" href="/admin/classrooms">Schulzimmer anlegen</a>
-          <a class="link-button secondary" href="/admin/users">Benutzer zuweisen</a>
+<section class="panel">
+  {% if classrooms %}
+  <div class="card-grid">
+    {% for classroom in classrooms %}
+    <article class="panel inset-panel classroom-card">
+      <div class="panel-title-row">
+        <div>
+          <h2>{{ classroom.name }}</h2>
+          <p>{{ classroom.subnet_cidr }}{% if classroom.vlan_id %} · VLAN {{ classroom.vlan_id }}{% endif %}</p>
         </div>
-        {% else %}
-        <p>Im Moment ist dir noch kein Schulzimmer zugewiesen. Ein Administrator kann dich direkt in der Benutzerverwaltung einem Raum zuordnen.</p>
+        <span class="status-pill {{ 'status-on' if classroom.internet_state.value == 'INTERNET_ON' else 'status-off' }}">
+          {{ classroom.internet_state | internet_state_label }}
+        </span>
+      </div>
+      <p>{{ classroom.description or "Keine Beschreibung hinterlegt." }}</p>
+      <div class="meta-line">
+        <span>Quelle: {{ classroom.state_source | state_source_label }}</span>
+        {% if classroom.manual_override_until %}
+        <span>Manuell bis {{ classroom.manual_override_until.strftime('%d.%m.%Y %H:%M') }}</span>
         {% endif %}
       </div>
-      {% endif %}
+      <form class="inline-actions" method="post" action="/classrooms/{{ classroom.id }}/toggle">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+        <button type="submit" name="state" value="INTERNET_ON">Internet ein</button>
+        <button class="danger" type="submit" name="state" value="INTERNET_OFF">Internet aus</button>
+        <a class="link-button" href="/classrooms/{{ classroom.id }}">Details</a>
+      </form>
+    </article>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty-state">
+    <h2>Noch keine Schulzimmer sichtbar</h2>
+    {% if current_user.role.value == "ADMIN" %}
+    <p>Lege zuerst Schulzimmer an oder weise Lehrpersonen Räume zu. Danach erscheint die Steuerung automatisch im Dashboard.</p>
+    <div class="inline-actions">
+      <a class="link-button" href="/admin/classrooms">Schulzimmer anlegen</a>
+      <a class="link-button secondary" href="/admin/users">Benutzer zuweisen</a>
     </div>
-  </article>
-
-  {% if current_user.role.value == "ADMIN" %}
-  <article class="panel span-full">
-    <div class="section-intro">
-      <h2>Schnellzugriff für Admins</h2>
-      <p>Die wichtigsten Verwaltungsbereiche mit einem Klick.</p>
-    </div>
-    <div class="quick-link-grid dashboard-links-grid">
-      <a class="quick-link-card" href="/admin/classrooms">
-        <strong>Schulzimmer</strong>
-        <span>Subnetze, VLANs und Lehrpersonen-Zuweisungen pflegen.</span>
-      </a>
-      <a class="quick-link-card" href="/admin/templates">
-        <strong>Templates</strong>
-        <span>Standardisierte Host- und URL-Freigaben vorbereiten.</span>
-      </a>
-      <a class="quick-link-card" href="/admin/settings">
-        <strong>Einstellungen</strong>
-        <span>Globale Standardwerte und interne Ziele verwalten.</span>
-      </a>
-      <a class="quick-link-card" href="/audit">
-        <strong>Audit-Log</strong>
-        <span>Änderungen, Schaltungen und Passwortwechsel nachvollziehen.</span>
-      </a>
-    </div>
-  </article>
+    {% else %}
+    <p>Im Moment ist dir noch kein Schulzimmer zugewiesen. Ein Administrator kann dich direkt in der Benutzerverwaltung einem Raum zuordnen.</p>
+    {% endif %}
+  </div>
   {% endif %}
 </section>
 {% endblock %}
