@@ -1,4 +1,5 @@
 .venv/
+venv/
 __pycache__/
 .pytest_cache/
 .mypy_cache/
@@ -7,11 +8,15 @@ __pycache__/
 *.pyo
 *.pyd
 .env
+.env.*
+!.env.example
 data/
 var/
 dist/
 build/
 *.egg-info/
+coverage/
+*.log
 run*.log
 *.out.log
 *.err.log

@@ -1,266 +1,190 @@
-# Classroom Internet Control
+# Internet ein und aus
 
-Zentrale Webanwendung zur Steuerung des Internetzugangs pro Schulzimmer/Subnetz mit Benutzer-Logins, Audit-Log, Templates, Zeitplänen und Linux-Policy-Ausgabe.
+Ein Hackathon-Prototyp aus einer BBB-Hackathon-Challenge im März 2026. Das Projekt zeigt eine zentrale Weboberfläche, mit der der Internetzugang pro Schulzimmer oder Subnetz ein- und ausgeschaltet werden kann. Nach dem Hackathon wurde das Repository technisch aufgeräumt, dokumentiert und lokal nachvollziehbar gemacht.
 
-## Architektur
+Der interne Paketname lautet weiterhin `classroom-internet-control`.
 
-Die Anwendung besteht aus vier Schichten:
+## Status
 
-- FastAPI + serverseitige Jinja2-Templates für die Web-GUI
-- SQLAlchemy + Alembic für Persistenz und Migrationen
-- Scheduler für Zeitpläne und DNS-/Policy-Refresh
-- Linux-Integrationsschicht für Firewall und Webfilter
+- Hackathon-Prototyp
+- nachträglich bereinigt und dokumentiert
+- lokal testbar
+- nicht production-ready
+- Deploy-Dateien sind Beispiele für Linux-nahe Tests, keine fertige Betriebsfreigabe
 
-### Linux-Integrationspfade
+## Background
 
-- `FIREWALL_BACKEND=dry-run`: schreibt den gewünschten Firewall-Zustand nach `var/firewall-state.json`
-- `FIREWALL_BACKEND=nftables`: erzeugt eine verwaltete `inet classroomctl`-Tabelle
-- `WEBFILTER_BACKEND=dry-run`: schreibt die gewünschten Webfilter-Regeln nach `var/webfilter-state.json`
-- `WEBFILTER_BACKEND=squid`: erzeugt eine verwaltete Squid-Konfiguration für Host- und URL-/Pfad-Regeln
+Die Idee entstand im Kontext einer BBB-Hackathon-Challenge im März 2026. Der Prototyp sollte zeigen, wie Lehrpersonen oder Admins den Internetzugang für einzelne Schulzimmer kontrollieren und zeitlich planen könnten.
 
-## Fachlich umgesetzte Anforderungen
+Die Anwendung ist bewusst klein gehalten: Sie speichert Räume, Logins, Freigabe-Regeln, Templates, Zeitpläne und Audit-Einträge. Daraus erzeugt sie im Dry-run JSON-Snapshots und optional Linux-Konfigurationsdateien für nftables und Squid.
 
-- Internet pro Schulzimmer/Subnetz ein- und ausschalten
-- individuelle Logins pro Lehrperson
+## Features
+
+- Internetstatus pro Schulzimmer/Subnetz setzen
 - Rollenmodell mit `ADMIN` und `TEACHER`
+- Login über Webformular und API
+- CSRF-Schutz für HTML-Formulare
+- Freigabe-Regeln für Hosts und URL-Präfixe
 - wiederverwendbare Freigabe-Templates
-- Zeitpläne für automatische Sperrung
+- Zeitpläne und manuelle Overrides
 - Audit-Log für zentrale Änderungen
-- Passwortänderung für eingeloggte Benutzer
-- produktionsnahe Deploy-Bausteine für Debian/Linux
+- Dry-run-Ausgabe für Firewall- und Webfilter-Status
+- optionale Beispiel-Dateien für nginx, systemd, nftables und Squid
 
-## Host- und URL-Freigaben
+## Tech Stack
 
-Die Anwendung unterstützt zwei Regeltypen:
+- Python 3.11+
+- FastAPI
+- Jinja2 Templates
+- SQLAlchemy
+- Alembic
+- APScheduler
+- pytest
+- Docker / Docker Compose optional
 
-- `HOST`: gibt eine ganze Website bzw. einen gesamten Host frei, z. B. `moodle.schule.ch`
-- `URL_PREFIX`: gibt ein vollständiges URL-/Pfad-Präfix frei, z. B. `https://moodle.schule.ch/kurs/123`
+## Screenshots
 
-### Wichtiger technischer Unterschied
+![Hackathon-Demo](docs/assets/hackathon-demo.png)
 
-- Hostregeln können sowohl im Dry-run als auch in der produktiven Linux-Architektur sauber verarbeitet werden.
-- URL-/Pfad-Regeln werden technisch über den Webfilter erzwungen.
-- Für **HTTPS-Pfad-Whitelisting** ist `WEBFILTER_BACKEND=squid` plus TLS-Interception mit vertrauter Schul-CA auf den Clients erforderlich.
+Falls der Screenshot nicht aktuell ist, kann die App lokal mit Demo-Daten gestartet und neu aufgenommen werden.
 
-Ohne Squid/TLS-Interception kann eine Firewall zwar Zielhosts/IPs steuern, aber keine einzelnen HTTPS-Unterseiten unterscheiden.
+## Installation
 
-## Projektstruktur
-
-```text
-.
-├── alembic
-├── app
-│   ├── infrastructure
-│   │   ├── firewall.py
-│   │   └── webfilter.py
-│   ├── routers
-│   ├── services
-│   ├── static
-│   ├── templates
-│   ├── auth.py
-│   ├── config.py
-│   ├── database.py
-│   ├── dependencies.py
-│   ├── enums.py
-│   ├── main.py
-│   ├── models.py
-│   ├── schemas.py
-│   └── ui_labels.py
-├── deploy
-│   ├── nftables
-│   ├── nginx
-│   ├── squid
-│   └── systemd
-├── scripts
-├── tests
-├── .env.example
-├── Dockerfile
-└── pyproject.toml
-```
-
-## Konfiguration
-
-`.env.example` enthält alle relevanten Schalter. Wichtige Gruppen:
-
-### App / Datenbank
-
-```dotenv
-SECRET_KEY=please-change-this
-DATABASE_URL=sqlite:///./data/classroomctl.db
-TIMEZONE=Europe/Zurich
-```
-
-### Firewall
-
-```dotenv
-FIREWALL_BACKEND=dry-run
-FIREWALL_APPLY_ENABLED=false
-NFT_BINARY=nft
-FIREWALL_STATE_FILE=./var/classroomctl.nft
-FIREWALL_DRY_RUN_OUTPUT=./var/firewall-state.json
-```
-
-### Webfilter
-
-```dotenv
-WEBFILTER_BACKEND=dry-run
-WEBFILTER_DRY_RUN_OUTPUT=./var/webfilter-state.json
-SQUID_CONFIG_FILE=./var/classroomctl-squid.conf
-SQUID_HTTP_PORT=3129
-SQUID_HTTPS_PORT=3130
-SQUID_VISIBLE_HOSTNAME=classroomctl-proxy.local
-SQUID_TLS_CERT_PATH=/etc/squid/classroomctl-proxy.pem
-SQUID_TLS_KEY_PATH=/etc/squid/classroomctl-proxy.key
-SQUID_TLS_DB_PATH=/var/lib/ssl_db
-SQUID_DYNAMIC_CERT_MEM_CACHE_MB=16
-```
-
-### Produktivbeispiel für vollständige URL-Durchsetzung
-
-```dotenv
-FIREWALL_BACKEND=nftables
-FIREWALL_APPLY_ENABLED=true
-WEBFILTER_BACKEND=squid
-FIREWALL_STATE_FILE=/opt/classroomctl/var/classroomctl.nft
-SQUID_CONFIG_FILE=/opt/classroomctl/var/classroomctl-squid.conf
-SESSION_HTTPS_ONLY=true
-```
-
-## Datenbank und Alembic
-
-Die Datenbankstruktur ist versioniert. Vor dem produktiven Start sollte immer Alembic laufen:
+Für die lokale Entwicklung wird Python 3.11 oder neuer benötigt.
 
 ```bash
-alembic upgrade head
+python -m venv .venv
 ```
 
-Neue Migration erzeugen:
+Windows PowerShell:
 
-```bash
-alembic revision --autogenerate -m "kurze_beschreibung"
+```powershell
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+Copy-Item .env.example .env
 ```
 
-Wichtig:
-
-- Bestehende Datenbanken aus älteren Ständen müssen vor dem Start auf `head` migriert werden.
-- Die aktuelle Migration ergänzt die bisherigen Host-Einträge um strukturierte `HOST`- und `URL_PREFIX`-Regeln.
-
-## Lokaler Start
-
-Empfohlene Debian-Pakete:
+macOS/Linux:
 
 ```bash
-sudo apt update
-sudo apt install -y python3 python3-venv build-essential curl
-```
-
-Danach:
-
-```bash
-python3 -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev]"
+python -m pip install -e ".[dev]"
 cp -n .env.example .env
+```
+
+Passe in `.env` mindestens diese Platzhalter an:
+
+```dotenv
+SECRET_KEY=replace-with-a-long-random-local-secret
+BOOTSTRAP_ADMIN_PASSWORD=replace-this-admin-password-123
+```
+
+## Usage
+
+Datenbanktabellen erstellen:
+
+```bash
 alembic upgrade head
+```
+
+Optional Demo-Daten anlegen:
+
+```bash
 python scripts/init_db.py --with-demo-data
-uvicorn app.main:app --host 0.0.0.0 --port 8000
+```
+
+App starten:
+
+```bash
+uvicorn app.main:app --host 127.0.0.1 --port 8000
 ```
 
 Danach ist die Anwendung unter `http://127.0.0.1:8000` erreichbar.
 
-Standard-Login:
+Der Admin-Login wird aus `.env` gelesen:
 
-- Admin: `admin / ChangeMe123!`
-- Demo-Lehrperson mit `--with-demo-data`: `teacher.demo / TeacherDemo123!`
+- Benutzername: Wert aus `BOOTSTRAP_ADMIN_USERNAME`, standardmässig `admin`
+- Passwort: Wert aus `BOOTSTRAP_ADMIN_PASSWORD`
 
-Healthcheck prüfen:
+Mit `--with-demo-data` wird zusätzlich ein Demo-Login angelegt:
+
+- Benutzername: `teacher.demo`
+- Passwort: `TeacherDemo123!`
+
+Healthcheck:
 
 ```bash
 curl http://127.0.0.1:8000/healthz
 ```
 
-## Produktiver Betrieb auf Debian/Linux
-
-### 1. App-Server
-
-- `deploy/systemd/classroomctl.service`
-- optional Nginx davor mit `deploy/nginx/classroomctl.conf` oder `deploy/nginx/classroomctl-tls.conf`
-
-### 2. Firewall
-
-- `deploy/nftables/README.md`
-- produktiv mit `FIREWALL_BACKEND=nftables`
-
-### 3. Webfilter für URL-/Pfad-Regeln
-
-- `deploy/squid/README.md`
-- `deploy/systemd/classroomctl-squid.service`
-
-Für vollständiges HTTPS-Pfad-Whitelisting gilt:
-
-1. Squid mit `WEBFILTER_BACKEND=squid` aktivieren
-2. TLS-Zertifikat/Key für Squid bereitstellen
-3. Zertifikatsdatenbank initialisieren
-4. eigene CA auf den Windows-Clients im Schulzimmer vertrauen
-5. Linux-Server als Gateway bzw. transparenter Redirect-Punkt für die Schulzimmernetze betreiben
-
-Das nftables-Backend leitet bei `INTERNET_OFF` Webverkehr der betroffenen Subnetze automatisch auf die lokalen Squid-Ports um. Interne Netze aus `INTERNAL_ALLOWED_CIDRS` bleiben direkt erreichbar.
-
-## Dry-run und Testbarkeit
-
-Auch ohne produktive Linux-Rechte lässt sich die Zielkonfiguration prüfen:
-
-- Firewall-Snapshot: `var/firewall-state.json`
-- Webfilter-Snapshot: `var/webfilter-state.json`
-
-Damit können Policy-Änderungen, Templates und Zeitpläne lokal verifiziert werden, bevor nftables oder Squid produktiv aktiviert werden.
-Die Verzeichnisse `data/` und `var/` sind bewusst als lokale Laufzeit-Arbeitsverzeichnisse gedacht und per `.gitignore` aus dem Repository ausgeschlossen.
-
 ## Tests
 
-Tests ausführen:
-
 ```bash
-pytest
+python -m pytest
 ```
 
-## Docker / Compose
+Die Tests nutzen SQLite-Dateien in temporären Verzeichnissen und brauchen keine externen APIs.
 
-Optional kann die Anwendung auch per Docker gestartet werden:
+## Docker
+
+Optional kann die App auch per Docker Compose gestartet werden:
+
+Windows PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+docker compose up --build
+```
+
+Unter macOS/Linux:
 
 ```bash
 cp -n .env.example .env
 docker compose up --build
 ```
 
-Das Image enthält die Alembic-Dateien, sodass Migrationen bei Bedarf auch innerhalb des Containers ausgeführt werden können.
+Vor dem Start müssen die Platzhalter in `.env` angepasst werden.
 
-Abgedeckt sind unter anderem:
+## Project Structure
 
-- Login und Rollen-/Rechteprüfung
-- CSRF-Schutz
-- Schulzimmer-Schaltung
-- Audit-Log
-- Zeitpläne und Overrides
-- Host- und URL-Regeln
-- Dry-run-Snapshots
-- Passwortänderung
-- Rate-Limiting
+```text
+.
+├── alembic/                 # Datenbankmigrationen
+├── app/                     # FastAPI-App, Templates, Services und Infrastruktur-Adapter
+│   ├── infrastructure/      # Dry-run-, nftables- und Squid-Ausgabe
+│   ├── routers/             # API- und UI-Routen
+│   ├── services/            # Fachlogik, Scheduler, Policy-Aufbereitung
+│   ├── static/              # CSS
+│   └── templates/           # Jinja2-HTML
+├── deploy/                  # Beispielkonfigurationen für Linux-nahe Tests
+├── docs/assets/             # Screenshot für README und Portfolio
+├── scripts/                 # Hilfsskripte für lokale Initialisierung
+├── tests/                   # pytest-Testfälle
+├── .env.example             # Beispielkonfiguration ohne echte Secrets
+├── Dockerfile
+└── pyproject.toml
+```
 
-## Sicherheitsaspekte
+## Configuration Notes
 
-- Argon2-Passworthashes
-- Session-basierte Anmeldung
-- CSRF-Schutz für HTML-Formulare
-- Rollen-/Rechteprüfung pro Raum
-- Audit-Log
-- Login-Rate-Limit
-- Passwortänderung für eingeloggte Benutzer
+Standardmässig läuft die App im Dry-run:
 
-## Bekannte Betriebsgrenzen
+- `FIREWALL_BACKEND=dry-run` schreibt den gewünschten Firewall-Zustand nach `var/firewall-state.json`
+- `WEBFILTER_BACKEND=dry-run` schreibt die gewünschten Webfilter-Regeln nach `var/webfilter-state.json`
 
-Die Anforderungen sind funktional umgesetzt, aber produktiv hängen einige Punkte von der Umgebung ab:
+Die Modi `nftables` und `squid` erzeugen Linux-nahe Konfigurationen. Sie wurden für den Prototyp vorbereitet, müssen aber vor einem echten Einsatz durch eine verantwortliche Fachperson geprüft werden.
 
-- HTTPS-Pfadregeln brauchen eine auf den Clients vertraute CA und aktiviertes Squid-SSL-Bumping.
-- Die Linux-Maschine muss im Netzpfad der Schulzimmer liegen, damit nftables-Redirects und Webfilter greifen.
-- Der In-Memory-Rate-Limiter und DNS-Cache sind pro App-Prozess lokal.
+Für URL-/Pfad-Regeln über HTTPS reicht eine normale Firewall nicht aus. Dafür wäre ein Webfilter mit TLS-Interception und einer auf den Clients vertrauten CA nötig. Das ist ein wichtiger technischer und organisatorischer Grenzpunkt dieses Prototyps.
+
+## Limitations
+
+- Hackathon-Prototyp, nicht production-ready
+- keine ausgereifte Benutzerverwaltung für einen echten Schulbetrieb
+- keine zentrale Session- oder Rate-Limit-Speicherung über mehrere Prozesse hinweg
+- DNS-Auflösung und Policy-Ausgabe sind nur so zuverlässig wie die lokale Umgebung
+- Linux-/Squid-/nftables-Dateien sind nachvollziehbare Beispiele, keine geprüfte Betriebsanleitung
+- rechtliche und organisatorische Fragen rund um Webfilterung und TLS-Interception sind nicht geklärt
+
+## License
+
+Aktuell enthält das Repository keine Lizenzdatei. Da die Git-Historie mehrere Mitwirkende zeigt, sollte die Lizenzentscheidung vor einer öffentlichen Freigabe mit den Mitwirkenden geklärt werden.
