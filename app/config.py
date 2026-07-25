@@ -11,12 +11,12 @@ class Settings(BaseSettings):
     app_name: str = "Classroom Internet Control"
     environment: str = "development"
     debug: bool = False
-    secret_key: str = Field(default="change-me-in-production", min_length=16)
+    secret_key: str = Field(default="replace-with-a-long-random-local-secret", min_length=16)
     database_url: str = "sqlite:///./data/classroomctl.db"
     session_cookie_name: str = "classroomctl_session"
     session_https_only: bool = False
     bootstrap_admin_username: str = "admin"
-    bootstrap_admin_password: str = "ChangeMe123!"
+    bootstrap_admin_password: str = "replace-this-admin-password-123"
     bootstrap_admin_full_name: str = "Default Administrator"
     firewall_backend: str = "dry-run"
     firewall_apply_enabled: bool = False

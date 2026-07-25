@@ -1,10 +1,7 @@
 from __future__ import annotations
 
-import time
-
 from sqlalchemy import select
 
-from app.enums import InternetState, ScheduleAction, UserRole
 from app.models import Classroom, User
 from app.services.rate_limit import RateLimiter
 from tests.helpers import extract_csrf_token, login_via_form
@@ -278,7 +275,7 @@ def test_api_rate_limit_on_brute_force(client, seed_basic_data):
 # ---------------------------------------------------------------------------
 
 def test_dns_cache_returns_cached_result():
-    from app.services.policy import _dns_cache, _DNS_CACHE_TTL_SECONDS, resolve_hostname_to_ipv4
+    from app.services.policy import _dns_cache, resolve_hostname_to_ipv4
 
     # Prime the cache
     result1 = resolve_hostname_to_ipv4("localhost")
