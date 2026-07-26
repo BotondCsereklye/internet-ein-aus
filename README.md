@@ -1,8 +1,16 @@
 # Internet ein und aus
 
+**Deutsch** | [Installation EN](./INSTALLATION_EN.md) | [User Guide EN](./USER_GUIDE_EN.md)
+
 Ein Hackathon-Prototyp aus einer BBB-Hackathon-Challenge im März 2026. Das Projekt zeigt eine zentrale Weboberfläche, mit der der Internetzugang pro Schulzimmer oder Subnetz ein- und ausgeschaltet werden kann. Nach dem Hackathon wurde das Repository technisch aufgeräumt, dokumentiert und lokal nachvollziehbar gemacht.
 
 Der interne Paketname lautet weiterhin `classroom-internet-control`.
+
+## Dokumentation
+
+- Installation: [Deutsch](./INSTALLATION_DE.md) | [English](./INSTALLATION_EN.md)
+- Benutzeranleitung: [Deutsch](./BENUTZERANLEITUNG_DE.md) | [English](./USER_GUIDE_EN.md)
+- Demo-GIF: [docs/assets/tutorial-demo.gif](./docs/assets/tutorial-demo.gif)
 
 ## Status
 
@@ -45,6 +53,10 @@ Die Anwendung ist bewusst klein gehalten: Sie speichert Räume, Logins, Freigabe
 ## Screenshots
 
 ![Hackathon-Demo](docs/assets/hackathon-demo.png)
+
+## Demo-GIF
+
+![Kurzes Tutorial-GIF](docs/assets/tutorial-demo.gif)
 
 Falls der Screenshot nicht aktuell ist, kann die App lokal mit Demo-Daten gestartet und neu aufgenommen werden.
 
@@ -157,7 +169,7 @@ Vor dem Start müssen die Platzhalter in `.env` angepasst werden.
 │   ├── static/              # CSS
 │   └── templates/           # Jinja2-HTML
 ├── deploy/                  # Beispielkonfigurationen für Linux-nahe Tests
-├── docs/assets/             # Screenshot für README und Portfolio
+├── docs/assets/             # Screenshot und Demo-GIF für README und Portfolio
 ├── scripts/                 # Hilfsskripte für lokale Initialisierung
 ├── tests/                   # pytest-Testfälle
 ├── .env.example             # Beispielkonfiguration ohne echte Secrets
