@@ -49,15 +49,13 @@ Die Anwendung ist bewusst klein gehalten: Sie speichert Räume, Logins, Freigabe
 - pytest
 - Docker / Docker Compose optional
 
-## Screenshots
+## Screenshot
 
 ![Hackathon-Demo](docs/assets/hackathon-demo.png)
 
 ## Demo-GIF
 
 ![Kurzes Tutorial-GIF](docs/assets/tutorial-demo.gif)
-
-Falls der Screenshot nicht aktuell ist, kann die App lokal mit Demo-Daten gestartet und neu aufgenommen werden.
 
 ## Installation
 
