@@ -10,7 +10,7 @@ Der interne Paketname lautet weiterhin `classroom-internet-control`.
 
 - Installation: [Deutsch](./INSTALLATION_DE.md) | [English](./INSTALLATION_EN.md)
 - Benutzeranleitung: [Deutsch](./BENUTZERANLEITUNG_DE.md) | [English](./USER_GUIDE_EN.md)
-- Demo-GIF: [docs/assets/tutorial-demo.gif](./docs/assets/tutorial-demo.gif)
+- Das Demo-GIF wird weiter unten direkt angezeigt.
 
 ## Status
 
