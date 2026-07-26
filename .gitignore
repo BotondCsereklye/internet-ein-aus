@@ -26,6 +26,7 @@ htmlcov/
 Thumbs.db
 .idea/
 .vscode/
+docs/assets/tutorial-frames/
 *.db-shm
 *.db-wal
 *.sqlite3
