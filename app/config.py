@@ -3,8 +3,11 @@ from __future__ import annotations
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field, field_validator
+from pydantic import Field, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+PLACEHOLDER_SECRET_KEY = "replace-with-a-long-random-local-secret"
+PLACEHOLDER_ADMIN_PASSWORD = "replace-this-admin-password-123"
 
 
 class Settings(BaseSettings):
@@ -59,6 +62,26 @@ class Settings(BaseSettings):
             if normalized in {"0", "false", "no", "off", "release", "prod", "production"}:
                 return False
         return value
+
+    @model_validator(mode="after")
+    def reject_insecure_production_settings(self):
+        if self.environment.strip().lower() not in {"production", "prod"}:
+            return self
+
+        errors: list[str] = []
+        if self.secret_key == PLACEHOLDER_SECRET_KEY:
+            errors.append("SECRET_KEY must be changed in production.")
+        if self.bootstrap_admin_password == PLACEHOLDER_ADMIN_PASSWORD:
+            errors.append("BOOTSTRAP_ADMIN_PASSWORD must be changed in production.")
+        if not self.session_https_only:
+            errors.append("SESSION_HTTPS_ONLY must be true in production.")
+        if self.debug:
+            errors.append("DEBUG must be false in production.")
+
+        if errors:
+            raise ValueError(" ".join(errors))
+
+        return self
 
     @property
     def base_dir(self) -> Path:

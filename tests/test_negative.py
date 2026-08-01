@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from sqlalchemy import select
+import pytest
 
+from app.config import Settings
 from app.models import Classroom, User
 from app.services.rate_limit import RateLimiter
 from tests.helpers import extract_csrf_token, login_via_form
@@ -32,6 +34,23 @@ def test_invalid_login_shows_error(client, seed_basic_data):
 def test_api_invalid_login_returns_401(client, seed_basic_data):
     response = client.post("/api/auth/login", json={"username": "teacher1", "password": "wrong"})
     assert response.status_code == 401
+
+
+def test_production_rejects_placeholder_security_settings():
+    with pytest.raises(ValueError, match="SECRET_KEY"):
+        Settings(environment="production")
+
+
+def test_production_accepts_hardened_security_settings(tmp_path):
+    settings = Settings(
+        environment="production",
+        secret_key="prod-secret-key-with-enough-entropy-123",
+        bootstrap_admin_password="AdminPass12345!Changed",
+        session_https_only=True,
+        database_url=f"sqlite:///{tmp_path / 'prod.db'}",
+    )
+
+    assert settings.environment == "production"
 
 
 def test_teacher_cannot_access_unassigned_classroom(client, app, seed_basic_data):
