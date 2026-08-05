@@ -18,6 +18,7 @@ from app.models import (
     WhitelistTemplateEntry,
 )
 from app.services.audit import log_action
+from app.services.config_text import normalize_config_label
 from app.services.policy import normalize_whitelist_target, validate_subnet_cidr
 from app.services.schedule_logic import next_schedule_boundary, validate_schedule_window
 from app.services.settings import (
@@ -160,8 +161,9 @@ def create_or_update_classroom(
     teacher_ids: list[int],
     classroom: Classroom | None = None,
 ) -> Classroom:
+    normalized_name = normalize_config_label(name, field_name="Classroom name")
     normalized_subnet = validate_subnet_cidr(subnet_cidr)
-    existing = session.scalar(select(Classroom).where(Classroom.name == name.strip()))
+    existing = session.scalar(select(Classroom).where(Classroom.name == normalized_name))
     if existing and (classroom is None or existing.id != classroom.id):
         raise ValueError("Classroom name already exists")
     existing_subnet = session.scalar(select(Classroom).where(Classroom.subnet_cidr == normalized_subnet))
@@ -170,7 +172,7 @@ def create_or_update_classroom(
 
     if classroom is None:
         classroom = Classroom(
-            name=name.strip(),
+            name=normalized_name,
             description=description.strip(),
             subnet_cidr=normalized_subnet,
             vlan_id=vlan_id,
@@ -179,7 +181,7 @@ def create_or_update_classroom(
         session.flush()
         action = "classroom.created"
     else:
-        classroom.name = name.strip()
+        classroom.name = normalized_name
         classroom.description = description.strip()
         classroom.subnet_cidr = normalized_subnet
         classroom.vlan_id = vlan_id
@@ -518,7 +520,10 @@ def save_global_settings(
     schedule_default_state: InternetState,
     dns_refresh_interval_minutes: int,
 ) -> None:
-    set_setting(session, SETTING_INTERNAL_ALLOWED_CIDRS, internal_allowed_cidrs.strip(), actor)
+    from app.services.settings import normalize_internal_allowed_cidrs
+
+    normalized_internal_cidrs = ", ".join(normalize_internal_allowed_cidrs(internal_allowed_cidrs))
+    set_setting(session, SETTING_INTERNAL_ALLOWED_CIDRS, normalized_internal_cidrs, actor)
     set_setting(session, SETTING_SCHEDULE_DEFAULT_STATE, schedule_default_state.value, actor)
     set_setting(session, SETTING_DNS_REFRESH_INTERVAL_MINUTES, str(dns_refresh_interval_minutes), actor)
     log_action(
@@ -527,7 +532,7 @@ def save_global_settings(
         "settings.updated",
         "global_settings",
         details={
-            "internal_allowed_cidrs": internal_allowed_cidrs,
+            "internal_allowed_cidrs": normalized_internal_cidrs,
             "schedule_default_state": schedule_default_state.value,
             "dns_refresh_interval_minutes": dns_refresh_interval_minutes,
         },

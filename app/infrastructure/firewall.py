@@ -8,7 +8,9 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from app.config import Settings
+from app.services.config_text import config_comment
 from app.services.policy import ClassroomPolicy, policy_snapshot
+from app.services.settings import normalize_internal_allowed_cidrs
 
 
 logger = logging.getLogger(__name__)
@@ -103,6 +105,9 @@ def render_nftables_ruleset(policies: list[ClassroomPolicy], internal_cidrs: lis
     # One managed nftables table contains both the classroom forward policy and,
     # when Squid is enabled, the local redirect into the web proxy.
     proxy_redirect_enabled = app_settings.webfilter_backend == "squid"
+    safe_internal_cidrs = (
+        normalize_internal_allowed_cidrs(",".join(internal_cidrs)) if internal_cidrs else []
+    )
     lines = [
         "# Managed by Classroom Internet Control",
         "table inet classroomctl {",
@@ -127,10 +132,10 @@ def render_nftables_ruleset(policies: list[ClassroomPolicy], internal_cidrs: lis
         for policy in policies:
             if policy.internet_state != "INTERNET_OFF":
                 continue
-            lines.append(f"    # redirect {policy.classroom_name} ({policy.subnet_cidr}) to local squid")
-            if internal_cidrs:
+            lines.append(f"    # redirect {config_comment(policy.classroom_name)} ({policy.subnet_cidr}) to local squid")
+            if safe_internal_cidrs:
                 lines.append(
-                    f"    ip saddr {policy.subnet_cidr} ip daddr {{ " + ", ".join(internal_cidrs) + " } return"
+                    f"    ip saddr {policy.subnet_cidr} ip daddr {{ " + ", ".join(safe_internal_cidrs) + " } return"
                 )
             lines.append(
                 f"    ip saddr {policy.subnet_cidr} tcp dport 80 redirect to :{app_settings.squid_http_port}"
@@ -157,10 +162,10 @@ def render_nftables_ruleset(policies: list[ClassroomPolicy], internal_cidrs: lis
         ]
     )
     for policy in policies:
-        lines.append(f"    # {policy.classroom_name} ({policy.subnet_cidr})")
-        if internal_cidrs:
+        lines.append(f"    # {config_comment(policy.classroom_name)} ({policy.subnet_cidr})")
+        if safe_internal_cidrs:
             lines.append(
-                f"    ip saddr {policy.subnet_cidr} ip daddr {{ " + ", ".join(internal_cidrs) + " } accept"
+                f"    ip saddr {policy.subnet_cidr} ip daddr {{ " + ", ".join(safe_internal_cidrs) + " } accept"
             )
         if policy.internet_state == "INTERNET_ON":
             lines.append(f"    ip saddr {policy.subnet_cidr} accept")

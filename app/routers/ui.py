@@ -542,17 +542,21 @@ async def update_settings(
     current_user: User = Depends(require_admin),
     _csrf: None = Depends(verify_csrf),
 ):
-    save_global_settings(
-        db,
-        actor=current_user,
-        internal_allowed_cidrs=internal_allowed_cidrs,
-        schedule_default_state=schedule_default_state,
-        dns_refresh_interval_minutes=dns_refresh_interval_minutes,
-    )
-    db.commit()
-    request.app.state.firewall_sync()
-    reschedule_dns_refresh(getattr(request.app.state, "scheduler", None), dns_refresh_interval_minutes)
-    add_flash(request, "success", "Einstellungen gespeichert.")
+    try:
+        save_global_settings(
+            db,
+            actor=current_user,
+            internal_allowed_cidrs=internal_allowed_cidrs,
+            schedule_default_state=schedule_default_state,
+            dns_refresh_interval_minutes=dns_refresh_interval_minutes,
+        )
+    except ValueError as exc:
+        add_flash(request, "error", str(exc))
+    else:
+        db.commit()
+        request.app.state.firewall_sync()
+        reschedule_dns_refresh(getattr(request.app.state, "scheduler", None), dns_refresh_interval_minutes)
+        add_flash(request, "success", "Einstellungen gespeichert.")
     return RedirectResponse(url="/admin/settings", status_code=status.HTTP_303_SEE_OTHER)
 
 

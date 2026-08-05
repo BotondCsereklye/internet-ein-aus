@@ -154,6 +154,43 @@ def test_invalid_subnet_cidr_is_rejected(client, seed_basic_data):
     assert "Invalid subnet CIDR" in response.text
 
 
+def test_classroom_name_with_control_character_is_rejected(client, seed_basic_data):
+    login_via_form(client, "admin", "AdminPass12345!")
+    page = client.get("/admin/classrooms")
+    csrf = extract_csrf_token(page.text)
+    response = client.post(
+        "/admin/classrooms",
+        data={
+            "name": "Bad Room\nflush ruleset\n#",
+            "subnet_cidr": "10.97.0.0/24",
+            "csrf_token": csrf,
+        },
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    assert "control characters" in response.text
+
+
+def test_admin_settings_reject_injected_internal_cidr(client, seed_basic_data):
+    login_via_form(client, "admin", "AdminPass12345!")
+    page = client.get("/admin/settings")
+    csrf = extract_csrf_token(page.text)
+    response = client.post(
+        "/admin/settings",
+        data={
+            "internal_allowed_cidrs": "10.0.0.0/8 } accept\nflush ruleset\n#",
+            "schedule_default_state": "INTERNET_OFF",
+            "dns_refresh_interval_minutes": "15",
+            "csrf_token": csrf,
+        },
+        follow_redirects=True,
+    )
+
+    assert response.status_code == 200
+    assert "Invalid internal CIDR" in response.text
+
+
 def test_duplicate_whitelist_entry_is_rejected(client, seed_basic_data):
     login_via_form(client, "teacher1", "TeacherPass123!")
     detail = client.get(f"/classrooms/{seed_basic_data['classroom_id']}")

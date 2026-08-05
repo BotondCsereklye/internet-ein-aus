@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 from app.config import Settings
+from app.services.config_text import config_comment
 from app.services.policy import ClassroomPolicy, WhitelistPolicyRule, policy_snapshot
 
 
@@ -97,7 +98,7 @@ def render_squid_config(policies: list[ClassroomPolicy], app_settings: Settings)
 
     for policy in policies:
         classroom_acl = f"classroom_{policy.classroom_id}"
-        lines.append(f"# {policy.classroom_name} ({policy.subnet_cidr})")
+        lines.append(f"# {config_comment(policy.classroom_name)} ({policy.subnet_cidr})")
         lines.append(f"acl {classroom_acl} src {policy.subnet_cidr}")
         if policy.internet_state == "INTERNET_ON":
             lines.append(f"http_access allow {classroom_acl}")

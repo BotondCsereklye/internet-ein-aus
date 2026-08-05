@@ -3,6 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
 from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
@@ -13,6 +14,7 @@ from app.models import Classroom, User
 from app.services.operations import add_classroom_whitelist_entry, create_schedule_rule
 from app.services.policy import build_classroom_policies
 from app.services.scheduler import run_schedule_iteration
+from app.services.settings import normalize_internal_allowed_cidrs
 
 
 def test_api_login_and_classroom_listing(client, seed_basic_data):
@@ -103,3 +105,62 @@ def test_nftables_ruleset_is_rendered_without_flush_statement(app, settings, see
     ruleset = render_nftables_ruleset(policies, internal_cidrs, settings)
     assert "flush table inet classroomctl" not in ruleset
     assert ruleset.startswith("# Managed by Classroom Internet Control\ntable inet classroomctl {\n")
+
+
+def test_nftables_renderer_rejects_injected_internal_cidr(settings, seed_basic_data):
+    policy = seed_basic_data["classroom_id"]
+    policies = [
+        type(
+            "Policy",
+            (),
+            {
+                "classroom_id": policy,
+                "classroom_name": "Room 101",
+                "subnet_cidr": "10.10.0.0/24",
+                "internet_state": "INTERNET_OFF",
+                "whitelist_rules": [],
+                "allowed_hosts": [],
+                "resolved_ipv4": [],
+                "manual_override_until": None,
+            },
+        )()
+    ]
+
+    with pytest.raises(ValueError, match="Invalid internal CIDR"):
+        render_nftables_ruleset(
+            policies,
+            ["10.0.0.0/8 } accept\nflush ruleset\n#"],
+            settings,
+        )
+
+
+def test_renderers_escape_existing_control_characters_in_classroom_names(settings):
+    policy = type(
+        "Policy",
+        (),
+        {
+            "classroom_id": 1,
+            "classroom_name": "Room\nflush ruleset\n#",
+            "subnet_cidr": "10.10.0.0/24",
+            "internet_state": "INTERNET_OFF",
+            "whitelist_rules": [],
+            "allowed_hosts": [],
+            "resolved_ipv4": [],
+            "manual_override_until": None,
+        },
+    )()
+
+    ruleset = render_nftables_ruleset([policy], ["10.0.0.0/8"], settings)
+    squid_config = render_squid_config([policy], settings)
+
+    assert "\nflush ruleset\n" not in ruleset
+    assert "\nflush ruleset\n" not in squid_config
+    assert "# Room flush ruleset #" in ruleset
+    assert "# Room flush ruleset #" in squid_config
+
+
+def test_internal_allowed_cidrs_are_canonicalized():
+    assert normalize_internal_allowed_cidrs(" 10.0.0.1/8 , 192.168.1.8/24 ") == [
+        "10.0.0.0/8",
+        "192.168.1.0/24",
+    ]

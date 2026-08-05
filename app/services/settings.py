@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import ipaddress
+
 from sqlalchemy.orm import Session
 
 from app.config import Settings
@@ -42,7 +44,25 @@ def set_setting(session: Session, key: str, value: str, actor: User | None = Non
 
 def get_internal_allowed_cidrs(session: Session, app_settings: Settings) -> list[str]:
     raw = get_setting(session, SETTING_INTERNAL_ALLOWED_CIDRS, app_settings.internal_allowed_cidrs)
-    return [entry.strip() for entry in raw.split(",") if entry.strip()]
+    return normalize_internal_allowed_cidrs(raw)
+
+
+def normalize_internal_allowed_cidrs(raw_value: str) -> list[str]:
+    cidrs: list[str] = []
+    for raw_entry in raw_value.split(","):
+        entry = raw_entry.strip()
+        if not entry:
+            continue
+        try:
+            network = ipaddress.ip_network(entry, strict=False)
+        except ValueError as exc:
+            raise ValueError("Invalid internal CIDR") from exc
+        if network.version != 4:
+            raise ValueError("Only IPv4 internal CIDRs are supported")
+        cidrs.append(str(network))
+    if not cidrs:
+        raise ValueError("At least one internal CIDR is required")
+    return cidrs
 
 
 def get_schedule_default_state(session: Session, app_settings: Settings) -> InternetState:
