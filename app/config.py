@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ipaddress
 from functools import lru_cache
 from pathlib import Path
 
@@ -8,6 +9,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 PLACEHOLDER_SECRET_KEY = "replace-with-a-long-random-local-secret"
 PLACEHOLDER_ADMIN_PASSWORD = "replace-this-admin-password-123"
+INSECURE_SECRET_KEYS = {PLACEHOLDER_SECRET_KEY, "CHANGE_ME_LONG_RANDOM_SECRET"}
+INSECURE_ADMIN_PASSWORDS = {PLACEHOLDER_ADMIN_PASSWORD, "CHANGE_ME_LONG_RANDOM_ADMIN_PASSWORD"}
 
 
 class Settings(BaseSettings):
@@ -42,7 +45,7 @@ class Settings(BaseSettings):
     timezone: str = "Europe/Zurich"
     internal_allowed_cidrs: str = "10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
     schedule_default_state: str = "INTERNET_ON"
-    host: str = "0.0.0.0"
+    host: str = "127.0.0.1"
     port: int = 8000
 
     model_config = SettingsConfigDict(
@@ -64,19 +67,23 @@ class Settings(BaseSettings):
         return value
 
     @model_validator(mode="after")
-    def reject_insecure_production_settings(self):
-        if self.environment.strip().lower() not in {"production", "prod"}:
-            return self
-
+    def reject_insecure_runtime_settings(self):
         errors: list[str] = []
-        if self.secret_key == PLACEHOLDER_SECRET_KEY:
-            errors.append("SECRET_KEY must be changed in production.")
-        if self.bootstrap_admin_password == PLACEHOLDER_ADMIN_PASSWORD:
-            errors.append("BOOTSTRAP_ADMIN_PASSWORD must be changed in production.")
-        if not self.session_https_only:
-            errors.append("SESSION_HTTPS_ONLY must be true in production.")
-        if self.debug:
-            errors.append("DEBUG must be false in production.")
+        is_production = self.environment.strip().lower() in {"production", "prod"}
+        is_network_exposed = _is_network_exposed_host(self.host)
+
+        if is_production or is_network_exposed:
+            scope = "production" if is_production else "network-exposed runs"
+            if self.secret_key in INSECURE_SECRET_KEYS:
+                errors.append(f"SECRET_KEY must be changed for {scope}.")
+            if self.bootstrap_admin_password in INSECURE_ADMIN_PASSWORDS:
+                errors.append(f"BOOTSTRAP_ADMIN_PASSWORD must be changed for {scope}.")
+
+        if is_production:
+            if not self.session_https_only:
+                errors.append("SESSION_HTTPS_ONLY must be true in production.")
+            if self.debug:
+                errors.append("DEBUG must be false in production.")
 
         if errors:
             raise ValueError(" ".join(errors))
@@ -103,3 +110,14 @@ class Settings(BaseSettings):
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
     return Settings()
+
+
+def _is_network_exposed_host(host: str) -> bool:
+    normalized = host.strip().lower()
+    if normalized in {"", "localhost"}:
+        return False
+    try:
+        address = ipaddress.ip_address(normalized)
+    except ValueError:
+        return True
+    return not address.is_loopback

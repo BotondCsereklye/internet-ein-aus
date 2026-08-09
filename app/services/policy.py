@@ -19,6 +19,7 @@ from app.services.settings import get_internal_allowed_cidrs
 
 logger = logging.getLogger(__name__)
 HOST_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$", re.IGNORECASE)
+BLOCKED_LOCAL_HOSTS = {"localhost", "localhost.localdomain"}
 
 
 @dataclass(slots=True)
@@ -54,10 +55,22 @@ def _normalize_host(host: str | None) -> str:
     normalized_host = host.rstrip(".").lower()
     if "*" in normalized_host:
         raise ValueError("Wildcard hosts are not supported")
+    if normalized_host in BLOCKED_LOCAL_HOSTS:
+        raise ValueError("Local or internal hosts belong in internal allowed CIDRs")
     try:
         normalized_host = normalized_host.encode("idna").decode("ascii")
     except UnicodeError as exc:
         raise ValueError("Invalid hostname") from exc
+    try:
+        address = ipaddress.ip_address(normalized_host)
+    except ValueError:
+        address = None
+    if address is not None:
+        if address.version != 4:
+            raise ValueError("The MVP currently supports IPv4 whitelist destinations only")
+        if not address.is_global:
+            raise ValueError("Local or internal IP addresses belong in internal allowed CIDRs")
+        return str(address)
     labels = normalized_host.split(".")
     if len(normalized_host) > 253 or any(not HOST_LABEL_RE.match(label) for label in labels):
         raise ValueError("Invalid hostname")
@@ -130,9 +143,17 @@ def resolve_hostname_to_ipv4(hostname: str) -> list[str]:
     except socket.gaierror:
         logger.warning("DNS resolution failed for whitelist hostname %s", hostname)
         return cached[0] if cached else []
-    addresses = sorted({result[4][0] for result in results})
+    addresses = sorted({address for result in results if _is_public_ipv4(address := result[4][0])})
     _dns_cache[hostname] = (addresses, now)
     return addresses
+
+
+def _is_public_ipv4(value: str) -> bool:
+    try:
+        address = ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return address.version == 4 and address.is_global
 
 
 def _policy_rule_from_entry(entry: ClassroomWhitelistEntry | WhitelistTemplateEntry) -> WhitelistPolicyRule:

@@ -9,7 +9,7 @@ from app.dependencies import get_current_user, get_db
 from app.enums import UserRole
 from app.models import AuditLog, Classroom, User, WhitelistTemplate
 from app.schemas import AuditEntryResponse, ClassroomSummary, LoginRequest, ScheduleRuleRequest, ToggleRequest, WhitelistEntryRequest
-from app.services.rate_limit import login_limiter
+from app.services.rate_limit import api_sync_limiter, login_limiter
 from app.services.operations import (
     add_classroom_whitelist_entry,
     apply_template_to_classroom,
@@ -22,9 +22,20 @@ from app.services.operations import (
 router = APIRouter(prefix="/api", tags=["api"])
 
 
+def _client_ip(request: Request) -> str:
+    return request.client.host if request.client else "unknown"
+
+
+def _require_sync_quota(request: Request, current_user: User) -> None:
+    key = f"{current_user.id}:{_client_ip(request)}"
+    if not api_sync_limiter.is_allowed(key):
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many policy changes")
+    api_sync_limiter.record_attempt(key)
+
+
 @router.post("/auth/login")
 def api_login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _client_ip(request)
     if not login_limiter.is_allowed(client_ip):
         raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail="Too many login attempts")
     user = db.scalar(select(User).where(User.username == payload.username.strip().lower()))
@@ -61,6 +72,7 @@ def api_toggle_classroom(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Classroom not found")
     if not can_access_classroom(current_user, classroom):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No access to classroom")
+    _require_sync_quota(request, current_user)
     set_classroom_state(
         db,
         classroom,
@@ -87,6 +99,7 @@ def api_add_whitelist(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Classroom not found")
     if not can_access_classroom(current_user, classroom):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No access to classroom")
+    _require_sync_quota(request, current_user)
     entry = add_classroom_whitelist_entry(
         db,
         classroom=classroom,
@@ -119,6 +132,7 @@ def api_apply_template(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Classroom or template not found")
     if not can_access_classroom(current_user, classroom):
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No access to classroom")
+    _require_sync_quota(request, current_user)
     apply_template_to_classroom(db, classroom=classroom, template=template, actor=current_user)
     db.commit()
     request.app.state.firewall_sync()

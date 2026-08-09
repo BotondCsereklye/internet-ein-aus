@@ -5,7 +5,7 @@ import pytest
 
 from app.config import Settings
 from app.models import Classroom, User
-from app.services.rate_limit import RateLimiter
+from app.services.rate_limit import RateLimiter, api_sync_limiter
 from tests.helpers import extract_csrf_token, login_via_form
 
 
@@ -38,7 +38,20 @@ def test_api_invalid_login_returns_401(client, seed_basic_data):
 
 def test_production_rejects_placeholder_security_settings():
     with pytest.raises(ValueError, match="SECRET_KEY"):
-        Settings(environment="production")
+        Settings(
+            environment="production",
+            secret_key="replace-with-a-long-random-local-secret",
+            bootstrap_admin_password="replace-this-admin-password-123",
+        )
+
+
+def test_network_exposed_run_rejects_placeholder_security_settings():
+    with pytest.raises(ValueError, match="network-exposed"):
+        Settings(
+            host="0.0.0.0",
+            secret_key="replace-with-a-long-random-local-secret",
+            bootstrap_admin_password="replace-this-admin-password-123",
+        )
 
 
 def test_production_accepts_hardened_security_settings(tmp_path):
@@ -326,20 +339,47 @@ def test_api_rate_limit_on_brute_force(client, seed_basic_data):
     assert response.status_code == 429
 
 
+def test_api_policy_changes_are_rate_limited(client, seed_basic_data):
+    api_sync_limiter.max_attempts = 2
+    try:
+        client.post("/api/auth/login", json={"username": "teacher1", "password": "TeacherPass123!"})
+        for _ in range(2):
+            response = client.post(
+                f"/api/classrooms/{seed_basic_data['classroom_id']}/toggle",
+                json={"state": "INTERNET_OFF"},
+            )
+            assert response.status_code == 200
+
+        response = client.post(
+            f"/api/classrooms/{seed_basic_data['classroom_id']}/toggle",
+            json={"state": "INTERNET_ON"},
+        )
+        assert response.status_code == 429
+    finally:
+        api_sync_limiter.max_attempts = 30
+
+
 # ---------------------------------------------------------------------------
 # DNS cache
 # ---------------------------------------------------------------------------
 
-def test_dns_cache_returns_cached_result():
+def test_dns_cache_returns_cached_result(monkeypatch):
+    from app.services import policy
     from app.services.policy import _dns_cache, resolve_hostname_to_ipv4
 
+    monkeypatch.setattr(
+        policy.socket,
+        "getaddrinfo",
+        lambda *args, **kwargs: [(None, None, None, None, ("93.184.216.34", 0))],
+    )
+
     # Prime the cache
-    result1 = resolve_hostname_to_ipv4("localhost")
-    assert "127.0.0.1" in result1
-    assert "localhost" in _dns_cache
+    result1 = resolve_hostname_to_ipv4("example.test")
+    assert result1 == ["93.184.216.34"]
+    assert "example.test" in _dns_cache
 
     # Should come from cache (same result, not expired)
-    cached_time = _dns_cache["localhost"][1]
-    result2 = resolve_hostname_to_ipv4("localhost")
+    cached_time = _dns_cache["example.test"][1]
+    result2 = resolve_hostname_to_ipv4("example.test")
     assert result1 == result2
-    assert _dns_cache["localhost"][1] == cached_time  # timestamp unchanged = cache hit
+    assert _dns_cache["example.test"][1] == cached_time  # timestamp unchanged = cache hit

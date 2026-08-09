@@ -29,5 +29,15 @@ def test_whitelist_target_rejects_path_without_scheme():
         normalize_whitelist_target("example.org/course/1")
 
 
+def test_whitelist_target_rejects_internal_ip_literal():
+    with pytest.raises(ValueError, match="internal IP"):
+        normalize_whitelist_target("http://127.0.0.1/admin")
+
+
+def test_whitelist_target_rejects_localhost_name():
+    with pytest.raises(ValueError, match="internal hosts"):
+        normalize_whitelist_target("localhost")
+
+
 def test_validate_subnet_cidr_normalizes_host_bits():
     assert validate_subnet_cidr("192.168.10.42/24") == "192.168.10.0/24"

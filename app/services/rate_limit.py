@@ -30,3 +30,4 @@ class RateLimiter:
 
 
 login_limiter = RateLimiter(max_attempts=5, window_seconds=300)
+api_sync_limiter = RateLimiter(max_attempts=30, window_seconds=60)

@@ -60,7 +60,7 @@ def test_template_and_whitelist_are_reflected_in_dry_run_snapshot(client, app, s
     csrf_token = extract_csrf_token(detail.text)
     client.post(
         f"/classrooms/{seed_basic_data['classroom_id']}/whitelist",
-        data={"value": "http://localhost/school-portal", "comment": "portal", "csrf_token": csrf_token},
+        data={"value": "http://example.test/school-portal", "comment": "portal", "csrf_token": csrf_token},
         follow_redirects=True,
     )
 
@@ -68,9 +68,9 @@ def test_template_and_whitelist_are_reflected_in_dry_run_snapshot(client, app, s
     room = next(item for item in snapshot["classrooms"] if item["classroom_id"] == seed_basic_data["classroom_id"])
     webfilter_snapshot = json.loads(Path(settings.webfilter_dry_run_output).read_text(encoding="utf-8"))
     webfilter_room = next(item for item in webfilter_snapshot["classrooms"] if item["classroom_id"] == seed_basic_data["classroom_id"])
-    assert "localhost" in room["allowed_hosts"]
-    assert "127.0.0.1" in room["resolved_ipv4"]
-    assert any(rule["normalized_target"] == "http://localhost/school-portal" for rule in room["whitelist_rules"])
+    assert "example.test" in room["allowed_hosts"]
+    assert all(not ip.startswith("127.") for ip in room["resolved_ipv4"])
+    assert any(rule["normalized_target"] == "http://example.test/school-portal" for rule in room["whitelist_rules"])
     assert any(rule["rule_type"] == "URL_PREFIX" for rule in webfilter_room["whitelist_rules"])
 
 

@@ -1,10 +1,15 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
+
+os.environ.setdefault("SECRET_KEY", "test-secret-key-1234567890")
+os.environ.setdefault("BOOTSTRAP_ADMIN_PASSWORD", "AdminPass12345!")
+os.environ.setdefault("HOST", "127.0.0.1")
 
 from app.config import Settings
 from app.enums import UserRole
@@ -17,12 +22,13 @@ from app.services.operations import (
     create_or_update_template,
     create_or_update_user,
 )
-from app.services.rate_limit import login_limiter
+from app.services.rate_limit import api_sync_limiter, login_limiter
 
 
 @pytest.fixture(autouse=True)
 def _reset_rate_limiter():
     login_limiter._attempts.clear()
+    api_sync_limiter._attempts.clear()
 
 
 @pytest.fixture()
@@ -93,7 +99,7 @@ def seed_basic_data(app):
             name="Math Sites",
             description="Basic allow list for tests",
         )
-        add_template_entry(session, template=template, actor=admin, value="localhost", comment="local loopback")
+        add_template_entry(session, template=template, actor=admin, value="example.test", comment="public demo host")
         session.commit()
 
         return {
