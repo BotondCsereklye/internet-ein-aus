@@ -5,9 +5,10 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "classroom-internet-control"
 version = "0.1.0"
-description = "MVP for centrally controlling internet access per classroom subnet."
+description = "Hackathon prototype for centrally scheduling and controlling classroom internet access with FastAPI."
 readme = "README.md"
 requires-python = ">=3.11"
+keywords = ["fastapi", "hackathon", "classroom-management", "network-control", "access-control", "sqlite", "school-project"]
 dependencies = [
   "alembic>=1.13.0,<2.0.0",
   "apscheduler>=3.10.4,<4.0.0",

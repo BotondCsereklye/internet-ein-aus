@@ -1,10 +1,23 @@
 # Internet ein und aus
 
-**Deutsch** | [Installation EN](./INSTALLATION_EN.md) | [User Guide EN](./USER_GUIDE_EN.md)
+**Deutsch** | [English](./README_EN.md) | [Installation EN](./INSTALLATION_EN.md) | [User Guide EN](./USER_GUIDE_EN.md)
 
 Ein Hackathon-Prototyp aus einer BBB-Hackathon-Challenge im März 2026. Das Projekt zeigt eine zentrale Weboberfläche, mit der der Internetzugang pro Schulzimmer oder Subnetz ein- und ausgeschaltet werden kann. Nach dem Hackathon wurde das Repository technisch aufgeräumt, dokumentiert und lokal nachvollziehbar gemacht.
 
 Der interne Paketname lautet weiterhin `classroom-internet-control`.
+
+## Welches Problem löst das Projekt?
+
+In Schulen kann es Situationen geben, in denen Internetzugang gezielt für einzelne Zimmer, Subnetze oder Zeitfenster gesteuert werden soll. Dieser Prototyp zeigt, wie eine zentrale Weboberfläche Regeln, Zeitpläne, Rollen und Audit-Einträge verwalten könnte, ohne direkt produktive Netzwerkinfrastruktur zu verändern. Der Dry-run-Modus macht die Idee lokal testbar.
+
+## Wobei hilft es?
+
+- Unterrichtsräume und Subnetze zentral modellieren
+- Internetstatus und Zeitpläne als Regeln verwalten
+- Admin- und Teacher-Rollen demonstrieren
+- Änderungen nachvollziehbar im Audit-Log speichern
+- Firewall- und Webfilter-Zustände als Dry-run ausgeben
+- ein Hackathon-Konzept für Recruiter technisch verständlich dokumentieren
 
 ## Dokumentation
 
@@ -133,6 +146,11 @@ python -m pytest
 ```
 
 Die Tests nutzen SQLite-Dateien in temporären Verzeichnissen und brauchen keine externen APIs.
+
+## Repository-Metadaten Vorschlag
+
+- Description: `Hackathon prototype for centrally scheduling and controlling classroom internet access with FastAPI.`
+- Topics: `python`, `fastapi`, `hackathon`, `classroom-management`, `network-control`, `access-control`, `sqlite`, `school-project`
 
 ## Docker
 
