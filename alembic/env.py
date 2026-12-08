@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 from logging.config import fileConfig
+from pathlib import Path
+
+from sqlalchemy import engine_from_config, pool
+from sqlalchemy.engine import make_url
 
 from alembic import context
-from sqlalchemy import engine_from_config, pool
-
 from app.config import get_settings
 from app.database import Base
 from app.models import (  # noqa: F401 - ensure all models are registered on Base.metadata
@@ -39,6 +41,14 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
+    url = make_url(app_settings.database_url)
+    if (
+        url.get_backend_name() == "sqlite"
+        and url.database not in (None, "", ":memory:")
+        and not url.query.get("uri")
+    ):
+        Path(url.database).parent.mkdir(parents=True, exist_ok=True)
+
     connectable = engine_from_config(
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",

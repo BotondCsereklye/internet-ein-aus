@@ -14,8 +14,10 @@ from app.models import Classroom
 from app.services.operations import set_classroom_state
 from app.services.policy import build_classroom_policies
 from app.services.schedule_logic import desired_state_for_time
-from app.services.settings import get_dns_refresh_interval_minutes, get_schedule_default_state
-
+from app.services.settings import (
+    get_dns_refresh_interval_minutes,
+    get_schedule_default_state,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,13 +32,14 @@ def run_schedule_iteration(session_factory, firewall_backend, app_settings: Sett
             .options(selectinload(Classroom.schedule_rules))
             .order_by(Classroom.name)
         ).all()
-        changes = 0
+        changed = False
         for classroom in classrooms:
             if classroom.manual_override_until and classroom.manual_override_until > now:
                 continue
             if classroom.manual_override_until and classroom.manual_override_until <= now:
                 classroom.manual_override_until = None
                 classroom.manual_override_by_user_id = None
+                changed = True
             desired_state = desired_state_for_time(classroom.schedule_rules, now, default_state)
             if desired_state != classroom.internet_state:
                 set_classroom_state(
@@ -47,8 +50,8 @@ def run_schedule_iteration(session_factory, firewall_backend, app_settings: Sett
                     app_settings=app_settings,
                     source="schedule",
                 )
-                changes += 1
-        if changes:
+                changed = True
+        if changed:
             session.commit()
         else:
             session.rollback()

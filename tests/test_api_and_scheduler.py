@@ -73,6 +73,25 @@ def test_schedule_runner_respects_manual_override_and_then_applies_rule(app, set
         assert classroom.manual_override_until is None
 
 
+def test_schedule_runner_clears_expired_override_without_state_change(app, settings, seed_basic_data):
+    classroom_id = seed_basic_data["classroom_id"]
+    now = datetime.now(ZoneInfo(settings.timezone)).replace(tzinfo=None)
+    with app.state.session_factory() as session:
+        classroom = session.get(Classroom, classroom_id)
+        classroom.internet_state = InternetState.INTERNET_ON
+        classroom.manual_override_until = now - timedelta(minutes=1)
+        classroom.manual_override_by_user_id = seed_basic_data["teacher_id"]
+        session.commit()
+
+    run_schedule_iteration(app.state.session_factory, app.state.firewall_backend, settings)
+
+    with app.state.session_factory() as session:
+        classroom = session.get(Classroom, classroom_id)
+        assert classroom.internet_state == InternetState.INTERNET_ON
+        assert classroom.manual_override_until is None
+        assert classroom.manual_override_by_user_id is None
+
+
 def test_squid_config_contains_url_prefix_acl(app, settings, seed_basic_data):
     classroom_id = seed_basic_data["classroom_id"]
     with app.state.session_factory() as session:
