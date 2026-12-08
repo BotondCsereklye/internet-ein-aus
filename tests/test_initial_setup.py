@@ -7,13 +7,19 @@ import sys
 from contextlib import closing
 from pathlib import Path
 
+import pytest
 
-def test_fresh_database_migration_and_demo_setup(tmp_path, settings):
+
+@pytest.mark.parametrize("use_uri", [False, True])
+def test_fresh_database_migration_and_demo_setup(tmp_path, settings, use_uri):
     root = Path(__file__).resolve().parents[1]
-    database = tmp_path / "new" / "classroomctl.db"
+    database = tmp_path / "new folder" / "classroomctl.db"
+    database_url = f"sqlite:///{database.as_posix()}"
+    if use_uri:
+        database_url = f"sqlite:///{database.as_uri()}?mode=rwc&uri=true"
     env = {
         **os.environ,
-        "DATABASE_URL": f"sqlite:///{database.as_posix()}",
+        "DATABASE_URL": database_url,
         "SECRET_KEY": settings.secret_key,
         "BOOTSTRAP_ADMIN_PASSWORD": settings.bootstrap_admin_password,
         "HOST": "127.0.0.1",

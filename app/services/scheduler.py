@@ -36,12 +36,27 @@ def run_schedule_iteration(session_factory, firewall_backend, app_settings: Sett
         for classroom in classrooms:
             if classroom.manual_override_until and classroom.manual_override_until > now:
                 continue
-            if classroom.manual_override_until and classroom.manual_override_until <= now:
-                classroom.manual_override_until = None
-                classroom.manual_override_by_user_id = None
-                changed = True
             desired_state = desired_state_for_time(classroom.schedule_rules, now, default_state)
-            if desired_state != classroom.internet_state:
+            state_changes = desired_state != classroom.internet_state
+            if not state_changes and classroom.manual_override_until is None:
+                continue
+
+            # Claim the row before the ORM writes a state change or audit entry.
+            # A more recent manual toggle invalidates the scheduler's snapshot.
+            result = session.execute(
+                Classroom.__table__.update()
+                .where(
+                    Classroom.id == classroom.id,
+                    Classroom.manual_override_until == classroom.manual_override_until,
+                    Classroom.internet_state == classroom.internet_state,
+                )
+                .values(manual_override_until=None, manual_override_by_user_id=None)
+            )
+            if result.rowcount != 1:
+                continue
+
+            changed = True
+            if state_changes:
                 set_classroom_state(
                     session,
                     classroom,
@@ -50,7 +65,6 @@ def run_schedule_iteration(session_factory, firewall_backend, app_settings: Sett
                     app_settings=app_settings,
                     source="schedule",
                 )
-                changed = True
         if changed:
             session.commit()
         else:
