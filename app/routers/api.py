@@ -8,8 +8,14 @@ from app.auth import verify_password
 from app.dependencies import get_current_user, get_db
 from app.enums import UserRole
 from app.models import AuditLog, Classroom, User, WhitelistTemplate
-from app.schemas import AuditEntryResponse, ClassroomSummary, LoginRequest, ScheduleRuleRequest, ToggleRequest, WhitelistEntryRequest
-from app.services.rate_limit import api_sync_limiter, login_limiter
+from app.schemas import (
+    AuditEntryResponse,
+    ClassroomSummary,
+    LoginRequest,
+    ScheduleRuleRequest,
+    ToggleRequest,
+    WhitelistEntryRequest,
+)
 from app.services.operations import (
     add_classroom_whitelist_entry,
     apply_template_to_classroom,
@@ -17,7 +23,8 @@ from app.services.operations import (
     create_schedule_rule,
     set_classroom_state,
 )
-
+from app.services.rate_limit import api_sync_limiter, login_limiter
+from app.services.schedule_logic import ScheduleOverlapError
 
 router = APIRouter(prefix="/api", tags=["api"])
 
@@ -153,16 +160,19 @@ def api_add_schedule(
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="No access to classroom")
     if current_user.role != UserRole.ADMIN and not current_user.can_manage_schedules:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Schedule management not permitted")
-    rule = create_schedule_rule(
-        db,
-        classroom=classroom,
-        actor=current_user,
-        weekday=payload.weekday,
-        start_time=payload.start_time,
-        end_time=payload.end_time,
-        action=payload.action,
-        description=payload.description,
-    )
+    try:
+        rule = create_schedule_rule(
+            db,
+            classroom=classroom,
+            actor=current_user,
+            weekday=payload.weekday,
+            start_time=payload.start_time,
+            end_time=payload.end_time,
+            action=payload.action,
+            description=payload.description,
+        )
+    except ScheduleOverlapError as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     db.commit()
     return {"message": "created", "rule_id": rule.id}
 
