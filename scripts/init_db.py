@@ -8,7 +8,11 @@ from app.config import Settings, get_settings
 from app.database import build_engine, build_session_factory
 from app.enums import UserRole
 from app.models import Classroom, User, WhitelistTemplate
-from app.services.bootstrap import create_all_tables, ensure_runtime_directories, initialize_database
+from app.services.bootstrap import (
+    create_all_tables,
+    ensure_runtime_directories,
+    initialize_database,
+)
 from app.services.operations import (
     add_template_entry,
     create_or_update_classroom,
@@ -54,7 +58,7 @@ def seed_demo_data(session, app_settings: Settings) -> None:
         description="Beispielhafte zentrale Freigaben fuer Lern- und Testseiten.",
     )
     existing_template_targets = {entry.normalized_target for entry in demo_template.entries}
-    for host in ("localhost", "example.org", "www.wikipedia.org"):
+    for host in ("example.org", "www.wikipedia.org"):
         if host not in existing_template_targets:
             add_template_entry(session, template=demo_template, actor=admin, value=host, comment="Demo")
 

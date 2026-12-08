@@ -73,6 +73,59 @@ def test_schedule_runner_respects_manual_override_and_then_applies_rule(app, set
         assert classroom.manual_override_until is None
 
 
+def test_schedule_runner_clears_expired_override_without_state_change(app, settings, seed_basic_data):
+    classroom_id = seed_basic_data["classroom_id"]
+    now = datetime.now(ZoneInfo(settings.timezone)).replace(tzinfo=None)
+    with app.state.session_factory() as session:
+        classroom = session.get(Classroom, classroom_id)
+        classroom.internet_state = InternetState.INTERNET_ON
+        classroom.manual_override_until = now - timedelta(minutes=1)
+        classroom.manual_override_by_user_id = seed_basic_data["teacher_id"]
+        session.commit()
+
+    run_schedule_iteration(app.state.session_factory, app.state.firewall_backend, settings)
+
+    with app.state.session_factory() as session:
+        classroom = session.get(Classroom, classroom_id)
+        assert classroom.internet_state == InternetState.INTERNET_ON
+        assert classroom.manual_override_until is None
+        assert classroom.manual_override_by_user_id is None
+
+
+@pytest.mark.parametrize("desired_state", [InternetState.INTERNET_ON, InternetState.INTERNET_OFF])
+def test_schedule_runner_keeps_override_written_after_read(app, settings, seed_basic_data, monkeypatch, desired_state):
+    classroom_id = seed_basic_data["classroom_id"]
+    teacher_id = seed_basic_data["teacher_id"]
+    now = datetime.now(ZoneInfo(settings.timezone)).replace(tzinfo=None)
+    new_expiry = now + timedelta(hours=1)
+    with app.state.session_factory() as session:
+        classroom = session.get(Classroom, classroom_id)
+        classroom.internet_state = InternetState.INTERNET_ON
+        classroom.manual_override_until = now - timedelta(minutes=1)
+        session.commit()
+
+    def manual_update_after_scheduler_read(*_args):
+        with app.state.session_factory() as session:
+            classroom = session.get(Classroom, classroom_id)
+            classroom.internet_state = InternetState.INTERNET_OFF
+            classroom.state_source = "manual"
+            classroom.state_updated_at = now
+            classroom.manual_override_until = new_expiry
+            classroom.manual_override_by_user_id = teacher_id
+            session.commit()
+        return desired_state
+
+    monkeypatch.setattr("app.services.scheduler.desired_state_for_time", manual_update_after_scheduler_read)
+    run_schedule_iteration(app.state.session_factory, app.state.firewall_backend, settings)
+
+    with app.state.session_factory() as session:
+        classroom = session.get(Classroom, classroom_id)
+        assert classroom.internet_state == InternetState.INTERNET_OFF
+        assert classroom.state_source == "manual"
+        assert classroom.manual_override_until == new_expiry
+        assert classroom.manual_override_by_user_id == teacher_id
+
+
 def test_squid_config_contains_url_prefix_acl(app, settings, seed_basic_data):
     classroom_id = seed_basic_data["classroom_id"]
     with app.state.session_factory() as session:

@@ -14,8 +14,10 @@ from app.models import Classroom
 from app.services.operations import set_classroom_state
 from app.services.policy import build_classroom_policies
 from app.services.schedule_logic import desired_state_for_time
-from app.services.settings import get_dns_refresh_interval_minutes, get_schedule_default_state
-
+from app.services.settings import (
+    get_dns_refresh_interval_minutes,
+    get_schedule_default_state,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -30,15 +32,31 @@ def run_schedule_iteration(session_factory, firewall_backend, app_settings: Sett
             .options(selectinload(Classroom.schedule_rules))
             .order_by(Classroom.name)
         ).all()
-        changes = 0
+        changed = False
         for classroom in classrooms:
             if classroom.manual_override_until and classroom.manual_override_until > now:
                 continue
-            if classroom.manual_override_until and classroom.manual_override_until <= now:
-                classroom.manual_override_until = None
-                classroom.manual_override_by_user_id = None
             desired_state = desired_state_for_time(classroom.schedule_rules, now, default_state)
-            if desired_state != classroom.internet_state:
+            state_changes = desired_state != classroom.internet_state
+            if not state_changes and classroom.manual_override_until is None:
+                continue
+
+            # Claim the row before the ORM writes a state change or audit entry.
+            # A more recent manual toggle invalidates the scheduler's snapshot.
+            result = session.execute(
+                Classroom.__table__.update()
+                .where(
+                    Classroom.id == classroom.id,
+                    Classroom.manual_override_until == classroom.manual_override_until,
+                    Classroom.internet_state == classroom.internet_state,
+                )
+                .values(manual_override_until=None, manual_override_by_user_id=None)
+            )
+            if result.rowcount != 1:
+                continue
+
+            changed = True
+            if state_changes:
                 set_classroom_state(
                     session,
                     classroom,
@@ -47,8 +65,7 @@ def run_schedule_iteration(session_factory, firewall_backend, app_settings: Sett
                     app_settings=app_settings,
                     source="schedule",
                 )
-                changes += 1
-        if changes:
+        if changed:
             session.commit()
         else:
             session.rollback()
