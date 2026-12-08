@@ -1,13 +1,12 @@
 from __future__ import annotations
 
-from sqlalchemy import select
 import pytest
+from sqlalchemy import select
 
 from app.config import Settings
 from app.models import Classroom, User
 from app.services.rate_limit import RateLimiter, api_sync_limiter
 from tests.helpers import extract_csrf_token, login_via_form
-
 
 # ---------------------------------------------------------------------------
 # Authentication & access control
@@ -290,6 +289,20 @@ def test_overlapping_schedule_is_rejected(client, seed_basic_data):
     )
     assert response.status_code == 200
     assert "overlaps" in response.text.lower()
+
+
+def test_overlapping_schedule_returns_conflict_via_api(client, seed_basic_data):
+    login = client.post("/api/auth/login", json={"username": "teacher1", "password": "TeacherPass123!"})
+    assert login.status_code == 200
+    url = f"/api/classrooms/{seed_basic_data['classroom_id']}/schedules"
+    rule = {"weekday": 0, "start_time": "08:00", "end_time": "09:00", "action": "INTERNET_OFF"}
+    assert client.post(url, json=rule).status_code == 200
+
+    response = client.post(url, json={**rule, "start_time": "08:30", "end_time": "09:30"})
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Schedule overlaps an existing rule"}
+    assert client.post(url, json={**rule, "start_time": "09:00", "end_time": "10:00"}).status_code == 200
 
 
 def test_schedule_end_before_start_is_rejected_via_api(client, seed_basic_data):

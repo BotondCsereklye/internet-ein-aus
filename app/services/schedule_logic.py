@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, time
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from app.enums import InternetState
 from app.models import ScheduleRule
-
 
 WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 
@@ -53,6 +52,10 @@ def next_schedule_boundary(rules: list[ScheduleRule], now: datetime, tz_name: st
     return min(candidates) if candidates else None
 
 
+class ScheduleOverlapError(ValueError):
+    pass
+
+
 def validate_schedule_window(
     rules: list[ScheduleRule],
     weekday: int,
@@ -69,4 +72,4 @@ def validate_schedule_window(
             continue
         overlaps = start_time < rule.end_time and end_time > rule.start_time
         if overlaps:
-            raise ValueError("Schedule overlaps an existing rule")
+            raise ScheduleOverlapError("Schedule overlaps an existing rule")
