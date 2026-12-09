@@ -52,3 +52,25 @@ def test_schedule_form_shows_local_days_and_the_configured_timezone(client, sett
     assert '<option value="6">Sonntag</option>' in response.text
     assert settings.timezone in response.text
     assert response.text.count('aria-describedby="schedule-timezone"') == 2
+
+def save_schedule(client, classroom_id, **overrides):
+    from tests.helpers import extract_csrf_token
+
+    page = client.get(f"/classrooms/{classroom_id}")
+    values = {
+        "weekday": 0, "start_time": "08:00", "end_time": "09:00",
+        "action": "INTERNET_OFF", "description": "", "csrf_token": extract_csrf_token(page.text),
+    } | overrides
+    return client.post(f"/classrooms/{classroom_id}/schedules", data=values)
+
+
+def test_schedule_rules_are_listed_by_day_then_start_time(client, settings, seed_basic_data):
+    from tests.helpers import login_via_form
+
+    login_via_form(client, settings.bootstrap_admin_username, settings.bootstrap_admin_password)
+    room = seed_basic_data["classroom_id"]
+    assert save_schedule(client, room, weekday=3, description="Thursday entry").status_code == 200
+    assert save_schedule(client, room, start_time="10:00", end_time="11:00", description="Second entry").status_code == 200
+    result = save_schedule(client, room, description="First entry")
+    assert result.status_code == 200
+    assert result.text.index("First entry") < result.text.index("Second entry") < result.text.index("Thursday entry")
