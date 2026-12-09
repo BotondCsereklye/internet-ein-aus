@@ -152,3 +152,14 @@ def test_admin_overview_pages_render_cleanly(client, settings):
 
     assert audit_page.status_code == 200
     assert "Letzte Änderungen" in audit_page.text
+
+def test_navigation_exposes_skip_target_and_current_page(client, settings):
+    login_via_form(client, settings.bootstrap_admin_username, settings.bootstrap_admin_password)
+
+    response = client.get("/audit")
+    assert response.status_code == 200
+    assert 'href="#main-content"' in response.text
+    assert 'id="main-content" class="content" tabindex="-1"' in response.text
+    assert 'aria-label="Hauptnavigation"' in response.text
+    assert 'href="/audit" class="is-active" aria-current="page"' in response.text
+    assert response.text.count('aria-current="page"') == 1
