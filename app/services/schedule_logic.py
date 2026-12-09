@@ -65,6 +65,8 @@ def validate_schedule_window(
 ) -> None:
     if not 0 <= weekday < len(WEEKDAY_LABELS):
         raise ValueError("Weekday must be between 0 and 6")
+    if start_time.tzinfo is not None or end_time.tzinfo is not None:
+        raise ValueError("Schedule times must not include a timezone offset")
     if end_time <= start_time:
         raise ValueError("End time must be after start time")
     for rule in rules:
