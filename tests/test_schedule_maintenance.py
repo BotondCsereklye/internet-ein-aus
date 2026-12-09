@@ -27,3 +27,10 @@ def test_schedule_rejects_embedded_offsets_even_when_both_times_have_them(start,
 
 def test_midnight_can_be_used_as_the_start_of_a_day():
     validate_schedule_window([], 6, time.min, time(1, 0))
+
+@pytest.mark.parametrize("entered", ["9:30", "09:30:00", "09:30+01:00", "25:00", "09:60"])
+def test_schedule_form_explains_invalid_time_in_german(entered):
+    from app.routers.ui import parse_schedule_form_time
+
+    with pytest.raises(ValueError, match="Bitte eine"):
+        parse_schedule_form_time(entered)

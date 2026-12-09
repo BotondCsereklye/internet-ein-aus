@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import time
+import re
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
@@ -271,6 +272,15 @@ async def detach_template(
     return RedirectResponse(url=f"/classrooms/{classroom_id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
+def parse_schedule_form_time(value: str) -> time:
+    if not re.fullmatch(r"[0-9]{2}:[0-9]{2}", value):
+        raise ValueError("Bitte eine Uhrzeit im Format HH:MM eingeben.")
+    try:
+        return time.fromisoformat(value)
+    except ValueError as error:
+        raise ValueError("Bitte eine gültige Uhrzeit zwischen 00:00 und 23:59 eingeben.") from error
+
+
 @router.post("/classrooms/{classroom_id}/schedules")
 async def add_schedule(
     classroom_id: int,
@@ -293,8 +303,8 @@ async def add_schedule(
             classroom=classroom,
             actor=current_user,
             weekday=weekday,
-            start_time=time.fromisoformat(start_time),
-            end_time=time.fromisoformat(end_time),
+            start_time=parse_schedule_form_time(start_time),
+            end_time=parse_schedule_form_time(end_time),
             action=action,
             description=description,
         )
