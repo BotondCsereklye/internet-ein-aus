@@ -43,7 +43,7 @@
           {% if flashes %}
           <section class="flash-stack">
             {% for flash in flashes %}
-            <div class="flash flash-{{ flash.level }}">{{ flash.message }}</div>
+            <div class="flash flash-{{ flash.level }}" role="{{ 'alert' if flash.level == 'error' else 'status' }}">{{ flash.message }}</div>
             {% endfor %}
           </section>
           {% endif %}

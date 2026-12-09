@@ -74,3 +74,16 @@ def test_schedule_rules_are_listed_by_day_then_start_time(client, settings, seed
     result = save_schedule(client, room, description="First entry")
     assert result.status_code == 200
     assert result.text.index("First entry") < result.text.index("Second entry") < result.text.index("Thursday entry")
+
+def test_schedule_feedback_has_accessible_roles_and_removal_label(client, settings, seed_basic_data):
+    from tests.helpers import login_via_form
+
+    login_via_form(client, settings.bootstrap_admin_username, settings.bootstrap_admin_password)
+    room = seed_basic_data["classroom_id"]
+    valid = save_schedule(client, room)
+    assert 'role="status">Zeitplanregel' in valid.text
+    assert 'aria-label="Regel Montag, 08:00 bis 09:00 löschen"' in valid.text
+
+    invalid = save_schedule(client, room, start_time="25:00")
+    assert 'role="alert">Bitte eine gültige Uhrzeit' in invalid.text
+    assert invalid.text.count('aria-label="Regel Montag, 08:00 bis 09:00 löschen"') == 1

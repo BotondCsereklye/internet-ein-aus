@@ -146,7 +146,7 @@
         {% if current_user.role.value == "ADMIN" or current_user.can_manage_schedules %}
         <form method="post" action="/classrooms/{{ classroom.id }}/schedules/{{ rule.id }}/delete">
           <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
-          <button class="secondary" type="submit">Löschen</button>
+          <button class="secondary" type="submit" aria-label="Regel {{ weekday_labels[rule.weekday] }}, {{ rule.start_time.strftime('%H:%M') }} bis {{ rule.end_time.strftime('%H:%M') }} löschen">Löschen</button>
         </form>
         {% endif %}
       </li>
