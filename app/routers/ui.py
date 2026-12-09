@@ -29,7 +29,7 @@ from app.services.operations import (
     save_global_settings,
     set_classroom_state,
 )
-from app.services.schedule_logic import WEEKDAY_LABELS
+from app.services.schedule_logic import SCHEDULE_DESCRIPTION_MAX_LENGTH, WEEKDAY_LABELS
 from app.services.scheduler import reschedule_dns_refresh
 from app.services.settings import (
     SETTING_DNS_REFRESH_INTERVAL_MINUTES,
@@ -148,6 +148,7 @@ def classroom_detail(
             "all_templates": templates,
             "all_teachers": teachers,
             "weekday_labels": WEEKDAY_LABELS,
+            "schedule_description_max_length": SCHEDULE_DESCRIPTION_MAX_LENGTH,
             "current_user": current_user,
         },
     )

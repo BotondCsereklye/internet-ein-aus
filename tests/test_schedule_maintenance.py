@@ -34,3 +34,10 @@ def test_schedule_form_explains_invalid_time_in_german(entered):
 
     with pytest.raises(ValueError, match="Bitte eine"):
         parse_schedule_form_time(entered)
+
+def test_schedule_description_validates_trimmed_character_count():
+    from app.services.schedule_logic import normalize_schedule_description
+
+    assert normalize_schedule_description("  " + "ä" * 255 + "  ") == "ä" * 255
+    with pytest.raises(ValueError, match="255 Zeichen"):
+        normalize_schedule_description("ä" * 256)

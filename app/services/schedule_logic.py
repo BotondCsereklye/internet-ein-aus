@@ -7,6 +7,16 @@ from app.enums import InternetState
 from app.models import ScheduleRule
 
 WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+SCHEDULE_DESCRIPTION_MAX_LENGTH = 255
+
+
+def normalize_schedule_description(description: str) -> str:
+    cleaned = description.strip()
+    if len(cleaned) > SCHEDULE_DESCRIPTION_MAX_LENGTH:
+        raise ValueError(
+            f"Die Beschreibung darf höchstens {SCHEDULE_DESCRIPTION_MAX_LENGTH} Zeichen enthalten."
+        )
+    return cleaned
 
 
 def active_rule_for_time(rules: list[ScheduleRule], when: datetime) -> ScheduleRule | None:
