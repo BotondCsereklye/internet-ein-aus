@@ -6,7 +6,17 @@ from zoneinfo import ZoneInfo
 from app.enums import InternetState
 from app.models import ScheduleRule
 
-WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+WEEKDAY_LABELS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
+SCHEDULE_DESCRIPTION_MAX_LENGTH = 255
+
+
+def normalize_schedule_description(description: str) -> str:
+    cleaned = description.strip()
+    if len(cleaned) > SCHEDULE_DESCRIPTION_MAX_LENGTH:
+        raise ValueError(
+            f"Die Beschreibung darf höchstens {SCHEDULE_DESCRIPTION_MAX_LENGTH} Zeichen enthalten."
+        )
+    return cleaned
 
 
 def active_rule_for_time(rules: list[ScheduleRule], when: datetime) -> ScheduleRule | None:
@@ -63,6 +73,10 @@ def validate_schedule_window(
     end_time: time,
     exclude_rule_id: int | None = None,
 ) -> None:
+    if not 0 <= weekday < len(WEEKDAY_LABELS):
+        raise ValueError("Weekday must be between 0 and 6")
+    if start_time.tzinfo is not None or end_time.tzinfo is not None:
+        raise ValueError("Schedule times must not include a timezone offset")
     if end_time <= start_time:
         raise ValueError("End time must be after start time")
     for rule in rules:

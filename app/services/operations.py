@@ -20,7 +20,7 @@ from app.models import (
 from app.services.audit import log_action
 from app.services.config_text import normalize_config_label
 from app.services.policy import normalize_whitelist_target, validate_subnet_cidr
-from app.services.schedule_logic import next_schedule_boundary, validate_schedule_window
+from app.services.schedule_logic import normalize_schedule_description, next_schedule_boundary, validate_schedule_window
 from app.services.settings import (
     SETTING_DNS_REFRESH_INTERVAL_MINUTES,
     SETTING_INTERNAL_ALLOWED_CIDRS,
@@ -471,7 +471,7 @@ def create_schedule_rule(
         start_time=start_time,
         end_time=end_time,
         action=action,
-        description=description.strip(),
+        description=normalize_schedule_description(description),
     )
     session.add(rule)
     session.flush()

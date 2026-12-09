@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import time
+import re
 
 from fastapi import APIRouter, Depends, Form, HTTPException, Request, status
 from fastapi.responses import RedirectResponse
@@ -28,7 +29,7 @@ from app.services.operations import (
     save_global_settings,
     set_classroom_state,
 )
-from app.services.schedule_logic import WEEKDAY_LABELS
+from app.services.schedule_logic import SCHEDULE_DESCRIPTION_MAX_LENGTH, WEEKDAY_LABELS
 from app.services.scheduler import reschedule_dns_refresh
 from app.services.settings import (
     SETTING_DNS_REFRESH_INTERVAL_MINUTES,
@@ -147,6 +148,8 @@ def classroom_detail(
             "all_templates": templates,
             "all_teachers": teachers,
             "weekday_labels": WEEKDAY_LABELS,
+            "schedule_timezone": request.app.state.settings.timezone,
+            "schedule_description_max_length": SCHEDULE_DESCRIPTION_MAX_LENGTH,
             "current_user": current_user,
         },
     )
@@ -271,6 +274,15 @@ async def detach_template(
     return RedirectResponse(url=f"/classrooms/{classroom_id}", status_code=status.HTTP_303_SEE_OTHER)
 
 
+def parse_schedule_form_time(value: str) -> time:
+    if not re.fullmatch(r"[0-9]{2}:[0-9]{2}", value):
+        raise ValueError("Bitte eine Uhrzeit im Format HH:MM eingeben.")
+    try:
+        return time.fromisoformat(value)
+    except ValueError as error:
+        raise ValueError("Bitte eine gültige Uhrzeit zwischen 00:00 und 23:59 eingeben.") from error
+
+
 @router.post("/classrooms/{classroom_id}/schedules")
 async def add_schedule(
     classroom_id: int,
@@ -293,8 +305,8 @@ async def add_schedule(
             classroom=classroom,
             actor=current_user,
             weekday=weekday,
-            start_time=time.fromisoformat(start_time),
-            end_time=time.fromisoformat(end_time),
+            start_time=parse_schedule_form_time(start_time),
+            end_time=parse_schedule_form_time(end_time),
             action=action,
             description=description,
         )
