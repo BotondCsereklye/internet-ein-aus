@@ -6,7 +6,7 @@ from zoneinfo import ZoneInfo
 from app.enums import InternetState
 from app.models import ScheduleRule
 
-WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+WEEKDAY_LABELS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"]
 SCHEDULE_DESCRIPTION_MAX_LENGTH = 255
 
 

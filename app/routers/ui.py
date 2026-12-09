@@ -148,6 +148,7 @@ def classroom_detail(
             "all_templates": templates,
             "all_teachers": teachers,
             "weekday_labels": WEEKDAY_LABELS,
+            "schedule_timezone": request.app.state.settings.timezone,
             "schedule_description_max_length": SCHEDULE_DESCRIPTION_MAX_LENGTH,
             "current_user": current_user,
         },

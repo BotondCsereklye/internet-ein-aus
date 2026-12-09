@@ -41,3 +41,14 @@ def test_schedule_description_validates_trimmed_character_count():
     assert normalize_schedule_description("  " + "ä" * 255 + "  ") == "ä" * 255
     with pytest.raises(ValueError, match="255 Zeichen"):
         normalize_schedule_description("ä" * 256)
+
+def test_schedule_form_shows_local_days_and_the_configured_timezone(client, settings, seed_basic_data):
+    from tests.helpers import login_via_form
+
+    login_via_form(client, settings.bootstrap_admin_username, settings.bootstrap_admin_password)
+    response = client.get(f"/classrooms/{seed_basic_data['classroom_id']}")
+    assert response.status_code == 200
+    assert '<option value="0">Montag</option>' in response.text
+    assert '<option value="6">Sonntag</option>' in response.text
+    assert settings.timezone in response.text
+    assert response.text.count('aria-describedby="schedule-timezone"') == 2

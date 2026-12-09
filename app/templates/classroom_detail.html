@@ -100,7 +100,8 @@
   <article class="panel">
     <div class="section-intro">
       <h2>Zeitpläne</h2>
-      <p>Hier definierst du automatische Regeln, damit der Internetzugang passend zum Unterricht oder zu Prüfungen wechselt.</p>
+      <p>Hier definierst du automatische Regeln für den Internetzugang dieses Schulzimmers.</p>
+      <p id="schedule-timezone" class="helper-text">Die Uhrzeiten gelten in {{ schedule_timezone }}.</p>
     </div>
     {% if current_user.role.value == "ADMIN" or current_user.can_manage_schedules %}
     <form class="form-grid compact-form" method="post" action="/classrooms/{{ classroom.id }}/schedules">
@@ -115,11 +116,11 @@
       </label>
       <label>
         <span>Von</span>
-        <input type="time" name="start_time" required />
+        <input type="time" name="start_time" aria-describedby="schedule-timezone" required />
       </label>
       <label>
         <span>Bis</span>
-        <input type="time" name="end_time" required />
+        <input type="time" name="end_time" aria-describedby="schedule-timezone" required />
       </label>
       <label>
         <span>Zustand</span>
