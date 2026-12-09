@@ -63,6 +63,8 @@ def validate_schedule_window(
     end_time: time,
     exclude_rule_id: int | None = None,
 ) -> None:
+    if not 0 <= weekday < len(WEEKDAY_LABELS):
+        raise ValueError("Weekday must be between 0 and 6")
     if end_time <= start_time:
         raise ValueError("End time must be after start time")
     for rule in rules:
